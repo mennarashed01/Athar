@@ -65,6 +65,42 @@ function toHistogram(bins: { label: string; customers: number }[] | undefined): 
   };
 }
 
+const EXCEL_EXTS = ['.xlsx', '.xls', '.xlsm', '.xlsb', '.ods'];
+
+function isExcelFile(name: string): boolean {
+  const lower = name.toLowerCase();
+  return EXCEL_EXTS.some(ext => lower.endsWith(ext));
+}
+
+async function convertExcelToCsvFile(file: File): Promise<File> {
+  const XLSX = await import('xlsx');
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: 'array', cellNF: true });
+  const sheetName = wb.SheetNames[0];
+  if (!sheetName) {
+    throw new Error('This workbook has no sheets.');
+  }
+  const sheet = wb.Sheets[sheetName];
+  for (const key of Object.keys(sheet)) {
+    if (key[0] === '!') continue;
+    const cell = sheet[key] as { t?: string; z?: string; w?: string } | undefined;
+    if (!cell) continue;
+    if (cell.t === 'd' || (cell.t === 'n' && cell.z && XLSX.SSF.is_date(cell.z))) {
+      cell.z = 'yyyy-mm-dd hh:mm:ss';
+      delete cell.w;
+    } else if (cell.t === 'n') {
+      cell.z = 'General';
+      delete cell.w;
+    }
+  }
+  const csv = XLSX.utils.sheet_to_csv(sheet, { blankrows: false });
+  if (!csv.trim()) {
+    throw new Error('The first sheet in this workbook is empty.');
+  }
+  const csvName = file.name.replace(/\.[^.]+$/, '') + '.csv';
+  return new File([csv], csvName, { type: 'text/csv;charset=utf-8' });
+}
+
 @Injectable({ providedIn: 'root' })
 export class DataService {
   private http = inject(HttpClient);
@@ -354,8 +390,12 @@ export class DataService {
     if (this.stage() === 'processing') return;
     this.parseError.set(null);
 
-    if (!file.name.toLowerCase().endsWith('.csv')) {
-      this.parseError.set('CSV only. Please choose a .csv file.');
+    const lower = file.name.toLowerCase();
+    const isCsv = lower.endsWith('.csv');
+    const isExcel = isExcelFile(file.name);
+
+    if (!isCsv && !isExcel) {
+      this.parseError.set('Please choose a CSV or Excel file (.csv, .xlsx, .xls, .xlsm, .xlsb, .ods).');
       return;
     }
     if (file.size > MAX_BYTES) {
@@ -364,10 +404,16 @@ export class DataService {
     }
 
     this.parsing.set(true);
-    const formData = new FormData();
-    formData.append('file', file, file.name);
-
     try {
+      const uploadFile = isExcel ? await convertExcelToCsvFile(file) : file;
+      if (uploadFile.size > MAX_BYTES) {
+        this.parseError.set('Converted CSV exceeds the 50 MB server limit. Split the file or export a shorter period.');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', uploadFile, uploadFile.name);
+
       const res = await firstValueFrom(this.http.post<ValidateResponse>(apiUrl('/api/data/validate'), formData));
       const issues: ValidationIssue[] = res.issues.map(i => ({
         code: i.code,
@@ -377,7 +423,12 @@ export class DataService {
         affectedRows: i.affected_rows,
       }));
       this.selectedUploadId = res.passed ? res.upload_id : null;
-      this.file.set({ name: res.file_name, size: res.file_size, format: 'CSV', encoding: 'UTF-8' });
+      this.file.set({
+        name: file.name,
+        size: file.size,
+        format: isExcel ? (file.name.split('.').pop()?.toUpperCase() ?? 'EXCEL') : 'CSV',
+        encoding: 'UTF-8',
+      });
       this.validation.set({
         uploadId: res.upload_id,
         ok: res.passed,
@@ -389,7 +440,7 @@ export class DataService {
       this.failure.set(null);
       this.stage.set(res.passed ? 'selected' : 'invalid');
     } catch (err) {
-      const parsed = parseApiError(err, 'This file could not be validated. Check that it is a valid CSV file.');
+      const parsed = parseApiError(err, 'This file could not be validated. Check that it is a valid CSV or Excel file.');
       this.parseError.set(parsed.message);
     } finally {
       this.parsing.set(false);

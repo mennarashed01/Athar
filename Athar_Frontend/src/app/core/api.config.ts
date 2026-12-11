@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-export const API_BASE_URL = 'https://athar-api-38g5.onrender.com';
+export const API_BASE_URL = 'https://athar-api-new.onrender.com';
 
 export interface FieldErrorItem {
   field: string;

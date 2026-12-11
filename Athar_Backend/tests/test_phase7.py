@@ -80,9 +80,9 @@ def test_turning_notification_off_stops_new_ones(client):
 def test_profile_job_title_and_readonly_workspace(client):
     t = new_user(client)
     me = client.get("/api/users/me", headers=auth(t)).json()
-    assert me["job_title"] == "Business owner" and me["workspace"] == "Athar team"
+    assert me["job_title"] == "Business owner" and me["workspace"] == f"Workspace #{me['id']}"
     r = client.patch("/api/users/me", headers=auth(t), json={"job_title": "UI/UX Designer", "workspace": "Hacked"}).json()
-    assert r["job_title"] == "UI/UX Designer" and r["workspace"] == "Athar team"
+    assert r["job_title"] == "UI/UX Designer" and r["workspace"] == me["workspace"]
 
 
 # ---------- security ----------
@@ -116,8 +116,8 @@ def test_dataset_details(client):
     assert d["has_dataset"] and [f["name"] for f in d["fields"][:5]] == ["InvoiceNo", "InvoiceDate", "Quantity", "UnitPrice", "CustomerID"]
     assert d["counts"]["rows_removed"] == d["counts"]["rows_read"] - d["counts"]["rows_kept"]
     assert any("Cancelled invoices" in n for n in d["cleaning_notes"])
-    t2 = new_user(client, "empty@example.com")       # same workspace -> shares the dataset
-    assert client.get("/api/data/details", headers=auth(t2)).json()["has_dataset"] is True
+    t2 = new_user(client, "empty@example.com")       # separate workspace -> starts empty
+    assert client.get("/api/data/details", headers=auth(t2)).json()["has_dataset"] is False
 
 
 def test_export_csv_and_json(client):
@@ -130,7 +130,8 @@ def test_export_csv_and_json(client):
     assert rows[0] == prev["columns"] and len(rows) == 5 and rows[1][0] == "Champions"
     j = client.get("/api/export/preferences.json", headers=auth(t))
     assert json.loads(j.text)["appearance"]["theme"] == "light" and "attachment" in j.headers["content-disposition"]
-    assert client.get("/api/export/preferences/preview", headers=auth(t)).json()["workspace"] == "Athar team"
+    me = client.get("/api/users/me", headers=auth(t)).json()
+    assert client.get("/api/export/preferences/preview", headers=auth(t)).json()["workspace"] == me["workspace"]
 
 
 def test_export_without_data(client):

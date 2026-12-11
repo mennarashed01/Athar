@@ -64,12 +64,13 @@ def test_context_before_and_after_analysis(client):
 
 def test_running_banner_and_failure_texts(client):
     t = signup(client).json()["access_token"]
+    ws = client.get("/api/users/me", headers=auth(t)).json()["workspace"]
     steps = initial_steps()
     for s in steps[:3]:
         s["status"] = "complete"
     steps[3]["status"] = "running"
     with SessionLocal() as db:
-        db.add(AnalysisRun(workspace="Athar team", upload_id="x", user_id=1, file_name="nile_retail_2025.csv", status="running",
+        db.add(AnalysisRun(workspace=ws, upload_id="x", user_id=1, file_name="nile_retail_2025.csv", status="running",
                            progress=65, steps_json=json.dumps(steps)))
         db.commit()
     b = client.get("/api/app/context", headers=auth(t)).json()["analysis_banner"]

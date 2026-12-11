@@ -95,9 +95,10 @@ def test_failed_analysis_keeps_error_and_previous_results(client):
 
 def test_only_one_run_at_a_time(client):
     t = token(client)
+    ws = client.get("/api/users/me", headers=auth(t)).json()["workspace"]
     up = upload(client, t, make_csv()).json()
     with SessionLocal() as db:
-        db.add(AnalysisRun(workspace="Athar team", upload_id="x", user_id=1, file_name="x.csv", status="running",
+        db.add(AnalysisRun(workspace=ws, upload_id="x", user_id=1, file_name="x.csv", status="running",
                            started_at=datetime.now(timezone.utc)))
         db.commit()
     r = client.post("/api/analysis/run", headers=auth(t), json={"upload_id": up["upload_id"]})

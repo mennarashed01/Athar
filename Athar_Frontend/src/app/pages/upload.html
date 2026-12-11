@@ -18,17 +18,17 @@
     }
   </ol>
 
-  <input #picker type="file" class="sr-only" accept=".csv,text/csv" (change)="onPick($event)" aria-label="Choose a CSV file" />
+  <input #picker type="file" class="sr-only" accept=".csv,.xlsx,.xls,.xlsm,.xlsb,.ods,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" (change)="onPick($event)" aria-label="Choose a CSV or Excel file" />
 
   @switch (data.stage()) {
     @case ('ready') {
       <section class="card panel">
         <h2>Upload your sales data</h2>
-        <p class="muted">Choose a CSV file to validate and analyse in your workspace.</p>
+        <p class="muted">Choose a CSV or Excel file to validate and analyse in your workspace.</p>
         <div class="drop" [class.over]="dragging()" (dragover)="onDrag($event, true)" (dragleave)="onDrag($event, false)" (drop)="onDrop($event)">
           <span class="dico"><app-icon name="upload" [size]="20" /></span>
           <h3>Select a file to validate</h3>
-          <small>UTF-8 CSV only - up to 50 MB - one row per invoice line</small>
+          <small>CSV or Excel (.xlsx, .xls, .xlsm, .xlsb, .ods) - up to 50 MB - one row per invoice line</small>
           @if (data.parsing()) {
             <div class="busy"><span class="spinner"></span> Validating file</div>
           } @else {

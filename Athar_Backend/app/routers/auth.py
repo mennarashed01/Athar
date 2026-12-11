@@ -23,8 +23,10 @@ def signup(body: schemas.SignupIn, db: Session = Depends(get_db)):
     if db.scalar(select(User).where(User.email == body.email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists.")
     user = User(full_name=body.full_name, email=body.email, password_hash=hash_password(body.password),
-                role=body.role.value, workspace="Athar team", job_title=ROLE_LABELS[body.role.value])
+                role=body.role.value, workspace="My workspace", job_title=ROLE_LABELS[body.role.value])
     db.add(user)
+    db.flush()
+    user.workspace = f"Workspace #{user.id}"
     db.commit()
     db.refresh(user)
     notify(db, user.id, "welcome", "Welcome to Athar",
