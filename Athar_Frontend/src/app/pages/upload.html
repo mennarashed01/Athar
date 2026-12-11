@@ -1,0 +1,164 @@
+<div class="page">
+  <div class="page-head">
+    <h1>Data upload</h1>
+    <p class="sub">{{ subtitle() }}</p>
+  </div>
+
+  <ol class="stepper" aria-label="Progress">
+    @for (s of stepper(); track s.n; let last = $last) {
+      <li [class]="s.tone">
+        <span class="num">
+          @if (s.tone === 'done') { <app-icon name="check" [size]="13" [stroke]="2.4" /> }
+          @else if (s.tone === 'blocked' || s.tone === 'failed') { <app-icon name="alert" [size]="14" /> }
+          @else { {{ s.n }} }
+        </span>
+        <span class="st"><b>{{ s.label }}</b><small>{{ s.state }}</small></span>
+        @if (!last) { <i class="line"></i> }
+      </li>
+    }
+  </ol>
+
+  <input #picker type="file" class="sr-only" accept="*/*" (change)="onPick($event)" aria-label="Choose a file" />
+
+  @switch (data.stage()) {
+    @case ('ready') {
+      <section class="card panel">
+        <h2>Upload your sales data</h2>
+        <p class="muted">Choose a file to validate. Everything is processed in your browser and nothing is sent to a server.</p>
+        <div class="drop" [class.over]="dragging()" (dragover)="onDrag($event, true)" (dragleave)="onDrag($event, false)" (drop)="onDrop($event)">
+          <span class="dico"><app-icon name="upload" [size]="20" /></span>
+          <h3>Select a file to validate</h3>
+          <small>CSV, TSV, TXT, JSON, XML, Excel, ODS and more - up to 150 MB - one row per invoice line</small>
+          @if (data.parsing()) {
+            <div class="busy"><span class="spinner"></span> Reading file</div>
+          } @else {
+            <button type="button" class="btn secondary sm" (click)="choose()">Choose file</button>
+          }
+          <small class="muted">or drop it here</small>
+        </div>
+        @if (data.parseError()) { <div class="alert" role="alert"><app-icon name="alert" [size]="16" />{{ data.parseError() }}</div> }
+        <div class="cols">
+          <div><span>Required columns</span>@for (c of required; track c) { <em>{{ c }}</em> }</div>
+          <div><span>Optional columns</span>@for (c of optional; track c) { <em>{{ c }}</em> }</div>
+        </div>
+        <div class="foot">
+          <button type="button" class="btn secondary sm" disabled>Run analysis</button>
+          <button type="button" class="link" (click)="template()"><app-icon name="download" [size]="14" />Preview file template</button>
+        </div>
+      </section>
+    }
+
+    @case ('invalid') {
+      <section class="card panel">
+        <h2>Check your file</h2>
+        <p class="muted">Correct the blocking issues, then upload the revised file.</p>
+        <div class="file"><span class="fi"><app-icon name="file" [size]="18" /></span><div><b>{{ data.file()?.name }}</b><small>{{ fmtBytes(data.file()?.size ?? 0) }} - {{ fmtInt(data.validation()?.rowsRead ?? 0) }} rows - {{ data.file()?.format }}</small></div></div>
+        <div class="alert" role="alert"><app-icon name="alert" [size]="16" /><b>{{ blocking().length }} blocking {{ blocking().length === 1 ? 'issue' : 'issues' }}.</b> Fix the file before running analysis.</div>
+        <ul class="issues">
+          @for (i of data.validation()?.issues ?? []; track $index) {
+            <li><i [class.warn]="!i.blocking"></i><div><b>{{ i.title }}</b><small>{{ i.hint }}</small></div><span [class]="'pill ' + (i.blocking ? 'red' : 'amber')">{{ i.blocking ? 'BLOCKS RUN' : 'SKIPPED' }}</span></li>
+          }
+        </ul>
+        @if (data.parseError()) { <div class="alert" role="alert"><app-icon name="alert" [size]="16" />{{ data.parseError() }}</div> }
+        <div class="foot">
+          <button type="button" class="btn secondary sm" disabled>Run analysis</button>
+          <button type="button" class="btn primary sm" (click)="choose()"><app-icon name="upload" [size]="14" />Upload a corrected file</button>
+          <button type="button" class="link" (click)="template()">Preview file template</button>
+        </div>
+        <p class="note"><app-icon name="info" [size]="14" /> No results were published from this attempt.</p>
+      </section>
+    }
+
+    @case ('selected') {
+      <section class="card panel">
+        <h2>Review your selected file</h2>
+        <p class="muted">This file passed validation and is ready for analysis.</p>
+        <div class="file"><span class="fi"><app-icon name="file" [size]="18" /></span><div><b>{{ data.file()?.name }}</b><small>{{ fmtBytes(data.file()?.size ?? 0) }} - {{ data.file()?.encoding }} {{ data.file()?.format }} - {{ fmtInt(data.validation()?.rowsRead ?? 0) }} rows</small></div></div>
+        <div class="ok"><b>Validation passed</b> - Required columns, dates and numeric fields checked. {{ fmtInt(data.validation()?.rowsKept ?? 0) }} rows will be analysed.</div>
+        @for (w of warnings(); track $index) { <div class="warnbox"><app-icon name="info" [size]="14" /> {{ w.title }}. {{ w.hint }}</div> }
+        <div class="cols">
+          <div><span>Required columns</span>@for (c of required; track c) { <em>{{ c }}</em> }</div>
+          <div><span>Optional columns</span>@for (c of optional; track c) { <em>{{ c }}</em> }</div>
+        </div>
+        <div class="foot">
+          <button type="button" class="btn primary sm" (click)="run()">Run analysis</button>
+          <button type="button" class="btn secondary sm" (click)="choose()">Replace file</button>
+          <button type="button" class="btn ghost sm" (click)="clear()">Clear file</button>
+        </div>
+      </section>
+    }
+
+    @case ('processing') {
+      <section class="card panel">
+        <h2>Analysis in progress</h2>
+        <p class="muted">Processing {{ data.file()?.name }}</p>
+        <div class="prog"><span>{{ data.runningLabel() }}</span><b>{{ data.progress() }}%</b></div>
+        <div class="bar big"><i [style.width.%]="data.progress()"></i></div>
+        <table class="pipe">
+          <thead><tr><th>Pipeline step</th><th>Status</th><th class="r">Duration</th></tr></thead>
+          <tbody>
+            @for (s of data.steps(); track s.label) {
+              <tr [class.running]="s.status === 'running'">
+                <td>
+                  @if (s.status === 'complete') { <app-icon name="checkCircle" [size]="16" /> }
+                  @else if (s.status === 'running') { <span class="spinner"></span> }
+                  @else { <i class="qd"></i> }
+                  {{ s.label }}
+                </td>
+                <td><span [class]="'st ' + s.status">{{ s.status === 'complete' ? 'Complete' : s.status === 'running' ? 'Running' : 'Queued' }}</span></td>
+                <td class="r">{{ s.seconds !== null ? fmtDec(s.seconds, 1) + ' s' : '' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <div class="foot">
+          <button type="button" class="btn primary sm" (click)="background()">Run in background</button>
+        </div>
+        <p class="note"><app-icon name="info" [size]="14" /> Processing happens in this browser. Leave this page and return through Business overview.</p>
+      </section>
+    }
+
+    @case ('failure') {
+      <section class="card panel">
+        <div class="fh"><span class="fico"><app-icon name="alert" [size]="20" /></span><div><h2>Analysis failed at the clustering step</h2><p class="muted">The file passed validation, but the model could not create four segments.</p></div></div>
+        <div class="code"><small>Error details</small><code>{{ data.failure()?.code }}</code><code>{{ data.failure()?.message }}</code></div>
+        <h3 class="can">What you can do</h3>
+        <ol class="todo">
+          <li><span>1</span>Export a longer sales period to include more customers.</li>
+          <li><span>2</span>Check that each sale has a valid CustomerID and positive Quantity and UnitPrice.</li>
+          <li><span>3</span>Upload the updated file with at least four unique eligible customers, then try again.</li>
+        </ol>
+        <div class="foot">
+          <button type="button" class="btn primary sm" (click)="retry()">Retry analysis</button>
+          <button type="button" class="btn secondary sm" (click)="clear()"><app-icon name="upload" [size]="14" />Choose a different file</button>
+        </div>
+        <p class="note"><app-icon name="info" [size]="14" /> No results were published from this attempt.</p>
+      </section>
+    }
+
+    @case ('success') {
+      @if (data.analysis(); as a) {
+        <section class="card panel">
+          <div class="fh"><span class="fico good"><app-icon name="checkCircle" [size]="20" /></span><div><h2>Analysis complete</h2><p class="muted">Last analysed: {{ ws.stamp(a.analysedAt) }}</p></div></div>
+          <div class="stats">
+            <div><small>Rows read</small><b>{{ fmtInt(a.rowsRead) }}</b></div>
+            <div><small>Rows kept</small><b>{{ fmtInt(a.rowsKept) }}</b></div>
+            <div><small>Customers</small><b>{{ fmtInt(a.customers) }}</b></div>
+            <div><small>Model k</small><b>{{ a.model.k }}</b></div>
+          </div>
+          <div class="segs">
+            <div class="sh"><b>Customer segments</b><small>Customers</small></div>
+            @for (s of a.segments; track s.name) {
+              <div class="sr"><span><i [class]="'dot ' + info[s.name].css"></i>{{ s.name }}</span>
+                <div class="bar"><i [class]="info[s.name].css" [style.width.%]="s.customerShare"></i></div><b>{{ fmtInt(s.customers) }}</b></div>
+            }
+          </div>
+          <div class="foot">
+            <button type="button" class="btn primary sm" (click)="openOverview()">Open business overview <app-icon name="arrowRight" [size]="14" /></button>
+            <button type="button" class="btn secondary sm" (click)="profiles()">View segment profiles</button>
+          </div>
+        </section>
+      }
+    }
+  }
+</div>

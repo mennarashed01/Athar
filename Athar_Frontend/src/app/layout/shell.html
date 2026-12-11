@@ -1,0 +1,38 @@
+<div class="app">
+  <aside class="side">
+    <a class="brand" routerLink="/app/overview" aria-label="Athar home">
+      <span class="logo"><app-icon name="cart" [size]="20" /></span>
+      <span class="brand-text"><b>Athar</b><small>Customer Behavior Discovery</small></span>
+    </a>
+    <nav aria-label="Main">
+      @for (n of nav; track n.route) {
+        @if (n.needsData && !data.hasAnalysis()) {
+          <span class="nav-item disabled" aria-disabled="true"><app-icon [name]="n.icon" [size]="17" /><span>{{ n.label }}</span></span>
+        } @else {
+          <a class="nav-item" [class.active]="isActive(n)" [routerLink]="n.route" [attr.aria-current]="isActive(n) ? 'page' : null">
+            <app-icon [name]="n.icon" [size]="17" /><span>{{ n.label }}</span>
+          </a>
+        }
+      }
+    </nav>
+    <div class="tagline">Understand.<br /><span>Segment.</span> Grow.</div>
+  </aside>
+
+  <section class="main">
+    <header class="top">
+      <form class="search" (submit)="search($event)" role="search">
+        <app-icon name="search" [size]="16" />
+        <input type="search" name="q" [(ngModel)]="query" [placeholder]="placeholder()" [disabled]="!data.hasAnalysis()" aria-label="Browse segments" />
+      </form>
+      <button type="button" class="date-chip" (click)="openPeriod()" [disabled]="!data.hasAnalysis()">
+        <app-icon name="clock" [size]="15" /><span>{{ period() }}</span>
+      </button>
+      <a class="bell" routerLink="/app/notifications" aria-label="Notifications">
+        <app-icon name="bell" [size]="19" />
+        @if (ws.unread() > 0) { <i class="badge">{{ ws.unread() }}</i> }
+      </a>
+      <a class="avatar" routerLink="/app/profile" [attr.aria-label]="'Profile of ' + (auth.user()?.name ?? '')">{{ auth.initial() }}</a>
+    </header>
+    <div class="content"><router-outlet /></div>
+  </section>
+</div>

@@ -1,0 +1,31 @@
+<div class="page">
+  <div class="page-head"><h1>My profile</h1><p class="sub">Your account at a glance.</p></div>
+
+  @if (auth.user(); as u) {
+    <section class="hero">
+      <span class="pic"><app-icon name="user" [size]="30" /></span>
+      <div class="who"><h2>{{ u.name }}</h2><b>{{ u.role }}</b><span>{{ u.workspace }}</span></div>
+      <div class="edit"><button type="button" class="btn primary sm" (click)="settings('profile')">Edit profile</button><small>Update your details in Settings</small></div>
+    </section>
+
+    <div class="cols">
+      <article class="card info">
+        <h3>Account information</h3><p class="sub">Your personal and workspace details.</p>
+        <dl>
+          <div><dt>Full name</dt><dd>{{ u.name }}</dd></div>
+          <div><dt>Email address</dt><dd>{{ u.email }}</dd></div>
+          <div><dt>Role</dt><dd>{{ u.role || 'Not set' }}</dd></div>
+          <div><dt>Workspace</dt><dd>{{ u.workspace || 'Not set' }}</dd></div>
+          <div class="full"><dt>About me</dt><dd class="about">{{ u.about || 'Add a short description in Settings.' }}</dd></div>
+        </dl>
+      </article>
+
+      <article class="card acct">
+        <h3>Account settings</h3><p class="sub">Manage your account in one place.</p>
+        <button type="button" class="row" (click)="settings('profile')"><span><b>Edit profile</b><small>Name, email and personal details</small></span><app-icon name="chevronRight" [size]="16" /></button>
+        <button type="button" class="row" (click)="settings('security')"><span><b>Security</b><small>Password and account security</small></span><app-icon name="chevronRight" [size]="16" /></button>
+        <button type="button" class="out" (click)="logout()"><app-icon name="logout" [size]="16" />Log out</button>
+      </article>
+    </div>
+  }
+</div>

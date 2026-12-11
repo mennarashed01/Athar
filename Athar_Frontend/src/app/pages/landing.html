@@ -1,0 +1,99 @@
+<div class="land">
+  <header class="nav">
+    <a class="brand" routerLink="/" aria-label="Athar home"><span class="logo"><app-icon name="cart" [size]="19" /></span><b>Athar</b></a>
+    <nav aria-label="Sections">
+      <button type="button" class="on" (click)="top()">Home</button>
+      <button type="button" (click)="go('who')">Who it is for</button>
+      <button type="button" (click)="go('what')">What you get</button>
+    </nav>
+    <div class="nav-actions">
+      @if (auth.loggedIn()) {
+        <a class="btn secondary sm" routerLink="/app">Dashboard</a>
+      } @else {
+        <a class="btn secondary sm" routerLink="/login">Log in</a>
+        <a class="btn primary sm" routerLink="/signup">Get started <app-icon name="arrowRight" [size]="15" /></a>
+      }
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-text">
+      <span class="eyebrow-pill"><app-icon name="star" [size]="12" />Customer intelligence</span>
+      <h1>Athar</h1>
+      <h2>Understand. Segment. <span>Grow.</span></h2>
+      <p>Turn sales data into customer segments and clear next steps.</p>
+      <div class="hero-actions">
+        <a class="btn primary" routerLink="/app">Open dashboard <app-icon name="arrowRight" [size]="16" /></a>
+        <button class="btn secondary" type="button" (click)="go('who')"><app-icon name="users" [size]="16" />Who it is for</button>
+      </div>
+    </div>
+
+    <div class="hero-art" aria-hidden="false">
+      <div class="panel"></div>
+      <div class="float seg">
+        <div class="fh"><span class="ico"><app-icon name="pie" [size]="16" /></span><b>Customer segments</b></div>
+        <div class="seg-body">
+          <app-donut [slices]="slices()" center="4" caption="segments" [size]="104" [thickness]="15" />
+          <ul>
+            @for (l of legend; track l; let i = $index) { <li><i class="sq" [style.background]="colorOf(i)"></i>{{ l }}</li> }
+          </ul>
+        </div>
+      </div>
+      <div class="float rev">
+        <div class="fh"><span class="ico"><app-icon name="dollar" [size]="15" /></span><b>Total revenue</b></div>
+        <div class="rv"><strong>{{ revenueText() }}</strong><em>{{ tag() }}</em></div>
+        <div class="spark"><app-sparkline [values]="trend()" color="#1b8fd6" /></div>
+      </div>
+      <div class="float ins">
+        <div class="fh"><span class="ico"><app-icon name="bulb" [size]="15" /></span><b>Key insight</b></div>
+        <p>{{ insight() }}</p>
+      </div>
+      <div class="float act">
+        <div class="fh"><span class="ico"><app-icon name="star" [size]="15" /></span><b>Recommended action</b></div>
+        <div class="act-item"><app-icon name="mail" [size]="15" /> Win-back offer for Lost</div>
+        <div class="act-tag">High priority - Retention</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="who">
+    <div class="eyebrow">WHO IT IS FOR</div>
+    <h3>Built around the people who use it</h3>
+    <p class="lead">Every role gets what it needs from the same data.</p>
+    <div class="grid4">
+      @for (r of roles; track r.title) {
+        <article class="role">
+          <span class="ico solid"><app-icon [name]="r.icon" [size]="17" /></span>
+          <h4>{{ r.title }}</h4>
+          <small>{{ r.sub }}</small>
+          <ul>@for (p of r.points; track p) { <li><app-icon name="check" [size]="14" />{{ p }}</li> }</ul>
+          <div class="chipx">{{ r.chip }}</div>
+        </article>
+      }
+    </div>
+  </section>
+
+  <section class="sec" id="what">
+    <div class="eyebrow">WHAT YOU GET</div>
+    <h3>Decide and act with confidence</h3>
+    <p class="lead">From raw transactions to the next best action.</p>
+    <div class="grid3">
+      @for (g of gets; track g.title) {
+        <article class="get">
+          <span class="ico"><app-icon [name]="g.icon" [size]="18" /></span>
+          <h4>{{ g.title }}</h4>
+          <p>{{ g.text }}</p>
+        </article>
+      }
+    </div>
+  </section>
+
+  <section class="cta">
+    <h3>Know your customers. Grow what matters.</h3>
+    <p>Log in to explore your customer insights.</p>
+    <div class="cta-actions">
+      <a class="btn primary" routerLink="/app">Open dashboard <app-icon name="arrowRight" [size]="16" /></a>
+      @if (!auth.loggedIn()) { <a class="btn secondary" routerLink="/login">Log in</a> }
+    </div>
+  </section>
+</div>

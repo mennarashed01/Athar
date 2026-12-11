@@ -1,0 +1,126 @@
+<div class="page">
+  <div class="page-head">
+    <h1>Settings</h1>
+    <p class="sub">Account and workspace preferences</p>
+  </div>
+
+  @if (tab() === 'data') {
+    <section class="dbanner">
+      <span class="bico"><app-icon name="users" [size]="22" /></span>
+      <div class="bt"><strong>{{ a() ? fmtInt(a()!.customers) : '0' }}</strong><small>{{ a() ? 'customers in the current dataset' : 'No dataset uploaded yet' }}</small></div>
+      @if (a(); as an) { <div class="bm"><span>{{ an.fileName }}</span><span>Last analysed {{ ws.stamp(an.analysedAt).split(' at ')[0] }}</span></div> }
+    </section>
+  }
+
+  <div class="layout">
+    <nav class="tabs card" aria-label="Settings sections">
+      @for (t of tabs; track t.key) {
+        <button type="button" [class.on]="tab() === t.key" [attr.aria-current]="tab() === t.key ? 'page' : null" (click)="go(t.key)">
+          <app-icon [name]="t.icon" [size]="16" />{{ t.label }}
+        </button>
+      }
+    </nav>
+
+    <section class="pane card">
+      @switch (tab()) {
+        @case ('profile') {
+          <h2>Profile settings</h2><p class="sub">Manage your personal information.</p>
+          <div class="grid2">
+            <label>Full name<input class="input" [class.invalid]="profileErrors().name" [value]="profile().name" (input)="setProfile('name', $any($event.target).value)" autocomplete="name" /><small class="err">{{ profileErrors().name }}</small></label>
+            <label>Email address<input class="input" type="email" [class.invalid]="profileErrors().email" [value]="profile().email" (input)="setProfile('email', $any($event.target).value)" autocomplete="email" /><small class="err">{{ profileErrors().email }}</small></label>
+            <label>Role<input class="input" [value]="profile().role" (input)="setProfile('role', $any($event.target).value)" /></label>
+            <label>Workspace<input class="input" [value]="profile().workspace" (input)="setProfile('workspace', $any($event.target).value)" /></label>
+          </div>
+          <label>About me<textarea class="input" rows="3" [value]="profile().about" (input)="setProfile('about', $any($event.target).value)" placeholder="Tell your team a little about what you do."></textarea></label>
+          <div><button type="button" class="btn primary" (click)="saveProfile()">Save changes</button></div>
+        }
+
+        @case ('appearance') {
+          <h2>Appearance settings</h2><p class="sub">Customize how your dashboard looks and displays information.</p>
+          <div class="grid2">
+            <label>Language<select class="input" (change)="setPref('language', $any($event.target).value)"><option [selected]="true">English</option></select></label>
+            <label>Time zone<select class="input" (change)="setPref('timeZone', $any($event.target).value)">@for (z of tz(); track z) { <option [selected]="draft().timeZone === z">{{ z }}</option> }</select></label>
+            <label>Date format<select class="input" (change)="setPref('dateFormat', $any($event.target).value)">@for (f of dateFormats; track f) { <option [selected]="draft().dateFormat === f">{{ f }}</option> }</select></label>
+            <label>Default page<select class="input" (change)="setPref('defaultPage', $any($event.target).value)">@for (p of pages; track p.label) { <option [selected]="draft().defaultPage === p.label">{{ p.label }}</option> }</select></label>
+          </div>
+          <div class="theme"><span class="lb">Theme</span>
+            <div class="seg" role="radiogroup" aria-label="Theme">
+              @for (t of themes; track t) { <button type="button" role="radio" [attr.aria-checked]="draft().theme === t" [class.on]="draft().theme === t" (click)="setPref('theme', t)">{{ t }}</button> }
+            </div>
+          </div>
+          <div class="toggle-row">
+            <div><b>Show tips</b><small>Keep helpful explanations visible in your dashboard.</small></div>
+            <button type="button" class="switch" role="switch" [attr.aria-checked]="draft().showTips" [class.on]="draft().showTips" aria-label="Show tips" (click)="setPref('showTips', !draft().showTips)"><i></i></button>
+          </div>
+          <div><button type="button" class="btn primary" (click)="savePrefs()">Save changes</button></div>
+        }
+
+        @case ('notifications') {
+          <h2>Notification preferences</h2><p class="sub">Choose which updates you want to receive.</p>
+          <div class="ntable">
+            <div class="nh"><span>Workspace updates</span><span>In-app</span><span>Email</span></div>
+            @for (r of notifRows; track r.key) {
+              <div class="nr">
+                <div><b>{{ r.title }}</b><small>{{ r.text }}</small></div>
+                <button type="button" class="switch" role="switch" [class.on]="draft().notif[r.key].app" [attr.aria-checked]="draft().notif[r.key].app" [attr.aria-label]="r.title + ' in-app'" (click)="setNotif(r.key, 'app', !draft().notif[r.key].app)"><i></i></button>
+                <button type="button" class="switch" role="switch" [class.on]="draft().notif[r.key].email" [attr.aria-checked]="draft().notif[r.key].email" [attr.aria-label]="r.title + ' email'" (click)="setNotif(r.key, 'email', !draft().notif[r.key].email)"><i></i></button>
+              </div>
+            }
+          </div>
+          <div><button type="button" class="btn primary" (click)="savePrefs()">Save changes</button></div>
+        }
+
+        @case ('security') {
+          <h2>Security settings</h2><p class="sub">Keep your account safe and manage access.</p>
+          <div class="srow"><div><b>Password</b><small>Use a strong, unique password for your account.</small></div><button type="button" class="btn secondary xs" (click)="changePassword()">Change password</button></div>
+          <div class="srow"><div><b>Two-factor authentication</b><small>Add a verification step when you sign in.</small></div><button type="button" class="btn secondary xs" (click)="twoFactor()">Set up 2FA</button></div>
+          <div class="srow"><div><b>Active sessions</b><small>{{ sessionInfo }} - Current session</small></div><button type="button" class="btn secondary xs" (click)="sessions()">View sessions</button></div>
+          <div class="srow"><div><b>Sign out other devices</b><small>End other sessions you no longer recognize.</small></div><button type="button" class="btn secondary xs" (click)="signOutOthers()">Sign out others</button></div>
+          <div class="tipbox"><app-icon name="pin" [size]="14" /> Never share your password or verification codes with anyone.</div>
+        }
+
+        @case ('data') {
+          <h2>Data settings</h2><p class="sub">Manage your current dataset and workspace preferences.</p>
+          @if (a(); as an) {
+            <div class="ds">
+              <div class="dh"><b>Current dataset</b><span class="pill green">Active dataset</span></div>
+              <dl>
+                <div><dt>File name</dt><dd>{{ an.fileName }}</dd></div>
+                <div><dt>Last analysed</dt><dd>{{ ws.day(an.analysedAt.slice(0, 10)) }}</dd></div>
+                <div><dt>Rows</dt><dd>{{ fmtInt(an.rowsRead) }}</dd></div>
+                <div><dt>RFM reference date</dt><dd>{{ ws.day(an.refDate) }}</dd></div>
+                <div><dt>Customers</dt><dd>{{ fmtInt(an.customers) }}</dd></div>
+              </dl>
+              <div class="dbtn">
+                <button type="button" class="btn primary xs" (click)="rerunNav()">Upload new dataset</button>
+                <button type="button" class="btn secondary xs" (click)="rerun()">Re-run analysis</button></div>
+            </div>
+            <div class="srow"><div><b>Dataset details</b><small>Review data fields, cleaning notes and documentation.</small></div><button type="button" class="btn secondary xs" (click)="details()">View details</button></div>
+            <div class="srow"><div><b>Export</b><small>Preview the segment summary included in the CSV export.</small></div><button type="button" class="btn secondary xs" (click)="previewCsv()">Preview CSV</button></div>
+          } @else {
+            <div class="srow"><div><b>No dataset yet</b><small>Upload a sales file to see dataset details and exports.</small></div><button type="button" class="btn primary xs" (click)="rerunNav()">Upload new dataset</button></div>
+          }
+          <div class="srow"><div><b>Export preferences</b><small>Preview the workspace preferences included in the JSON export.</small></div><button type="button" class="btn secondary xs" (click)="previewJson()">Preview JSON</button></div>
+          <div class="reset"><div><b>Reset workspace preferences</b><small>Your current dataset and analysis will not be deleted.</small></div><button type="button" class="btn outline-danger xs" (click)="resetPrefs()">Reset preferences</button></div>
+        }
+
+        @case ('help') {
+          <h2>Help &amp; support</h2><p class="sub">Find answers or get in touch with the Athar team.</p>
+          <div class="grid2 hc">
+            @for (c of helpCards; track c.id) {
+              <div class="hcard"><b>{{ c.title }}</b><small>{{ c.text }}</small><button type="button" class="link" (click)="help(c.id)">{{ c.link }} <app-icon name="arrowRight" [size]="12" /></button></div>
+            }
+          </div>
+          <h3 class="fq">Frequently asked questions</h3>
+          @for (f of faqs; track f.q; let i = $index) {
+            <div class="faq">
+              <button type="button" (click)="openFaq.set(openFaq() === i ? null : i)" [attr.aria-expanded]="openFaq() === i"><span>{{ f.q }}</span><app-icon [name]="openFaq() === i ? 'minus' : 'plus'" [size]="15" /></button>
+              @if (openFaq() === i) { <div class="ans">@for (l of f.a; track $index) { <p>{{ l }}</p> }</div> }
+            </div>
+          }
+          <div><button type="button" class="btn primary" (click)="help('guides')">Browse guides</button></div>
+        }
+      }
+    </section>
+  </div>
+</div>

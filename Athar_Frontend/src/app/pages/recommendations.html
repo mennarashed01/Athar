@@ -1,0 +1,65 @@
+<div class="page">
+  <div class="page-head">
+    <h1>Business recommendations</h1>
+    <p class="sub">Review suggested actions for your customer segments</p>
+    @if (ws.prefs().showTips) { <div class="info-chip">Accept or dismiss suggestions in this view. No campaigns are sent.</div> }
+  </div>
+
+  <section class="banner">
+    <span class="bico"><app-icon name="dollar" [size]="22" /></span>
+    <div class="bt"><h2>Action queue</h2><small>Recommendations for your current dataset</small></div>
+    <p>Each recommendation is based on the segment's buying behavior.</p>
+  </section>
+
+  <section class="cards">
+    @for (r of queue(); track r.name) {
+      <article class="rec">
+        <span [class]="'tag ' + info[r.name].css">{{ r.name }}</span>
+        <h3>{{ info[r.name].recTitle }}</h3>
+        <p>{{ info[r.name].recDesc }}</p>
+        <b class="cust">Customers: {{ fmtInt(r.customers) }}</b>
+        <div class="pills">
+          <span class="pill blue">{{ info[r.name].priority }} priority</span>
+          @switch (r.status) {
+            @case ('accepted') { <span class="pill green">Accepted</span> }
+            @case ('dismissed') { <span class="pill red">Dismissed</span> }
+            @default { <span class="pill blue">New</span> }
+          }
+        </div>
+        <div class="btns">
+          <button type="button" class="btn primary xs" (click)="accept(r.name)" [disabled]="r.status === 'accepted'">{{ r.status === 'accepted' ? 'Accepted' : 'Accept' }}</button>
+          <button type="button" class="btn secondary xs" (click)="dismiss(r.name)" [disabled]="r.status === 'dismissed'">{{ r.status === 'dismissed' ? 'Dismissed' : 'Dismiss' }}</button>
+          <button type="button" class="link" (click)="view(r.name)">View segment</button>
+        </div>
+      </article>
+    }
+  </section>
+
+  <section class="lower">
+    <article class="card how">
+      <h3>How Athar works inside your company</h3>
+      <div class="steps">
+        @for (s of steps; track s.title) {
+          <div class="step">
+            <span class="sico"><app-icon [name]="s.icon" [size]="20" /></span>
+            <small>{{ s.who }}</small><b>{{ s.title }}</b><em>{{ s.text }}</em>
+          </div>
+        }
+      </div>
+    </article>
+    <article class="card model">
+      <h3>Model choice</h3>
+      <div class="models">
+        @for (m of models(); track m.name) {
+          <div>
+            <b>{{ m.name }}</b>
+            <div class="bar"><i [style.width.%]="m.fill"></i></div>
+            <small>Silhouette {{ m.score }}</small>
+            @if (m.selected) { <small class="sel">Selected</small> }
+          </div>
+        }
+      </div>
+      <p class="muted cap">Scores are measured on a sample of {{ fmtInt(a()!.model.sampleSize) }} customers.</p>
+    </article>
+  </section>
+</div>

@@ -1,0 +1,78 @@
+<div class="auth">
+  <a class="brand" routerLink="/" aria-label="Athar home"><span class="logo"><app-icon name="cart" [size]="19" /></span><b>Athar</b></a>
+
+  <div class="card-wrap">
+    <div class="left">
+      @if (mode() === 'login') {
+        <h2>Welcome back!</h2>
+        <p>New to Athar? Create an account and start exploring your customers.</p>
+        <button type="button" class="ghost-btn" (click)="switchMode('signup')">Sign up</button>
+      } @else {
+        <h2>Already with us?</h2>
+        <p>Log in and pick up where your team left off.</p>
+        <button type="button" class="ghost-btn" (click)="switchMode('login')">Log in</button>
+      }
+      <div class="deco c1"><small>Champions</small><div class="dots"><i style="background:#cfeaff"></i><i style="background:#7be0c3"></i><i style="background:#ffd36a"></i><i style="background:#ff9fb2"></i></div></div>
+      <div class="deco c2"><small>Revenue trend</small><div class="bars"><i style="height:30%"></i><i style="height:42%"></i><i style="height:55%"></i><i style="height:68%"></i><i style="height:80%"></i><i style="height:100%"></i></div></div>
+      <div class="deco c3"><small>Recommended action</small><b>Win-back offer for Lost</b></div>
+    </div>
+
+    <form class="right" (submit)="submit($event)" novalidate>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" [class.on]="mode() === 'login'" [attr.aria-selected]="mode() === 'login'" (click)="switchMode('login')">Log in</button>
+        <button type="button" role="tab" [class.on]="mode() === 'signup'" [attr.aria-selected]="mode() === 'signup'" (click)="switchMode('signup')">Sign up</button>
+      </div>
+
+      <h1>{{ mode() === 'login' ? 'Welcome back' : 'Create your account' }}</h1>
+      <p class="sub">{{ mode() === 'login' ? 'Log in to your workspace to continue.' : 'Start exploring your customers in minutes.' }}</p>
+
+      <div class="label">{{ mode() === 'login' ? 'Sign in as' : 'I am a' }}</div>
+      <div class="roles" role="radiogroup">
+        @for (r of roles; track r) {
+          <button type="button" role="radio" [attr.aria-checked]="role() === r" [class.on]="role() === r" (click)="role.set(r)">{{ r }}</button>
+        }
+      </div>
+
+      @if (formError()) { <div class="banner" role="alert"><app-icon name="alert" [size]="16" />{{ formError() }}</div> }
+
+      @if (mode() === 'signup') {
+        <label class="field" [class.bad]="nameError()">
+          <app-icon name="user" [size]="17" />
+          <span class="in"><b>Full name</b><input type="text" name="name" [(ngModel)]="name" autocomplete="name" placeholder="Your full name" /></span>
+        </label>
+        @if (nameError()) { <div class="ferr">{{ nameError() }}</div> }
+      }
+
+      <label class="field" [class.bad]="emailError()">
+        <app-icon name="mail" [size]="17" />
+        <span class="in"><b>Work email</b><input type="email" name="email" [(ngModel)]="email" autocomplete="email" placeholder="name@example.com" /></span>
+      </label>
+      @if (emailError()) { <div class="ferr">{{ emailError() }}</div> }
+
+      <label class="field" [class.bad]="passError()">
+        <app-icon name="lock" [size]="17" />
+        <span class="in"><b>Password</b><input [type]="show() ? 'text' : 'password'" name="password" [(ngModel)]="password" [autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'" placeholder="Enter your password" /></span>
+        <button type="button" class="eye" (click)="show.set(!show())" [attr.aria-label]="show() ? 'Hide password' : 'Show password'"><app-icon [name]="show() ? 'eyeOff' : 'eye'" [size]="17" /></button>
+      </label>
+      @if (passError()) { <div class="ferr">{{ passError() }}</div> }
+
+      @if (mode() === 'login') {
+        <div class="row">
+          <label class="check"><input type="checkbox" name="remember" [(ngModel)]="remember" /> Remember me</label>
+          <button type="button" class="link" (click)="forgot()">Forgot password?</button>
+        </div>
+      }
+
+      <button type="submit" class="btn primary wide" [disabled]="busy()">
+        @if (busy()) { <span class="spinner"></span> }
+        {{ mode() === 'login' ? 'Log in' : 'Create account' }}
+      </button>
+
+      <div class="or"><span>or</span></div>
+      <div class="alt">
+        @if (mode() === 'login') { Don't have an account? <button type="button" class="link" (click)="switchMode('signup')">Sign up</button> }
+        @else { Already have an account? <button type="button" class="link" (click)="switchMode('login')">Log in</button> }
+      </div>
+    </form>
+  </div>
+</div>

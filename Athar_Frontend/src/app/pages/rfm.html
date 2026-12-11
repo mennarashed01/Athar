@@ -1,0 +1,27 @@
+<div class="page">
+  <div class="page-head">
+    <h1>RFM analysis</h1>
+    <p class="sub">Who bought recently, how often, and how much</p>
+    @if (ws.prefs().showTips) { <div class="info-chip">{{ chip() }}</div> }
+  </div>
+
+  <section class="cards">
+    @for (c of cards(); track c.key) {
+      <button type="button" class="metric" [class.sel]="selected() === c.key" [attr.aria-pressed]="selected() === c.key" (click)="selected.set(c.key)">
+        <h3>{{ c.title }}</h3>
+        <strong>{{ c.value }}</strong>
+        <small>{{ c.caption }}</small>
+        <div class="hist" role="img" [attr.aria-label]="c.title + ' distribution'">
+          @for (b of bars(c.hist); track $index) { <i [class.dark]="b.dark" [style.height.%]="b.height"></i> }
+        </div>
+        <div class="axis"><span>{{ c.hist.labelStart }}</span><span>{{ c.hist.labelEnd }}</span></div>
+      </button>
+    }
+  </section>
+  <p class="asof muted">Recency measured as of {{ ws.day(a()!.refDate) }}</p>
+
+  <section class="means">
+    <h3>What this means</h3>
+    @for (p of points(); track $index) { <p [class.b]="p.bold">{{ p.text }}</p> }
+  </section>
+</div>
