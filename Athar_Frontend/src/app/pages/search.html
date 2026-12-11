@@ -1,17 +1,30 @@
 <div class="page">
-  @if (results().length) {
+  @if (loading() && !response()) {
+    <div class="page-head">
+      <h1>Customer segments</h1>
+      <p class="sub">Searching segments…</p>
+    </div>
+  } @else if (error()) {
+    <div class="page-head">
+      <h1>Search unavailable</h1>
+      <p class="sub">{{ error() }}</p>
+    </div>
+    <div class="acts">
+      <a class="link" routerLink="/app/overview">Back to business overview</a>
+    </div>
+  } @else if (response()?.results?.length) {
     <div class="page-head">
       <h1>Customer segments</h1>
       <p class="sub">
-        @if (q()) { {{ results().length }} of 4 segments match "{{ q() }}". } @else { Four customer segments from the current dataset. }
-        Search returns segment summaries, not individual customer records.
+        @if (q()) { {{ response()!.total }} of 4 segments match "{{ q() }}". } @else { Four customer segments from the current dataset. }
+        {{ response()!.note ?? 'Search returns segment summaries, not individual customer records.' }}
       </p>
     </div>
     <section class="list">
       <h3>{{ q() ? 'Matching segments' : 'All segments' }}</h3>
-      @for (s of results(); track s.name) {
-        <button type="button" class="row" (click)="open(s.name)">
-          {{ s.name }} - {{ fmtDec(s.customerShare, 0) }}% of customers - {{ fmtDec(s.revenueShare, 0) }}% of revenue
+      @for (s of response()!.results!; track s.slug) {
+        <button type="button" class="row" (click)="open(s.slug)">
+          {{ s.summary }}
         </button>
       }
       @if (q()) { <button type="button" class="row" (click)="clear()">Clear search and show all segments</button> }
@@ -20,9 +33,9 @@
   } @else {
     <div class="page-head">
       <h1>No matching segments</h1>
-      <p class="sub">No matches for the query "{{ q() }}".</p>
+      <p class="sub">{{ response()?.empty_message ?? ('No matches for the query "' + q() + '".') }}</p>
     </div>
-    <p class="hint">Try Champions, Loyal, At Risk or Lost. Search returns segment summaries, not individual customer records.</p>
+    <p class="hint">{{ response()?.hint ?? 'Try Champions, Loyal, At Risk or Lost.' }} {{ response()?.note ?? 'Search returns segment summaries, not individual customer records.' }}</p>
     <div class="acts">
       <button type="button" class="btn primary" (click)="clear()">Clear search and show all segments</button>
       <a class="link" routerLink="/app/overview">Back to business overview</a>

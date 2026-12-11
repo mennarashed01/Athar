@@ -4,7 +4,7 @@
     @if (a() && ws.prefs().showTips) {
       <div class="chip-row">
         <div class="info-chip">@for (c of chips(); track $index) { <span>{{ c }}</span> }</div>
-        <div class="info-chip">{{ championLine() }}</div>
+        @if (championLine()) { <div class="info-chip">{{ championLine() }}</div> }
       </div>
     }
   </div>
@@ -13,16 +13,29 @@
     <section class="card job">
       <h3>Analysis running in the background</h3>
       <p class="muted">
-        Processing {{ data.file()?.name ?? 'your file' }}
+        Processing {{ banner()?.file_name ?? data.file()?.name ?? 'your file' }}
         - {{ a() ? "You're viewing the last successful results." : 'Reports will appear when the first analysis completes.' }}
       </p>
-      <div class="job-row"><span>{{ data.runningLabel() }}</span><b>{{ data.progress() }}%</b></div>
-      <div class="bar"><i [style.width.%]="data.progress()"></i></div>
+      <div class="job-row"><span>{{ banner()?.label ?? data.runningLabel() }}</span><b>{{ data.stage() === 'processing' ? data.progress() : (banner()?.progress ?? data.progress()) }}%</b></div>
+      <div class="bar"><i [style.width.%]="data.stage() === 'processing' ? data.progress() : (banner()?.progress ?? data.progress())"></i></div>
       <a class="btn primary" routerLink="/app/upload">View analysis progress</a>
     </section>
   }
 
-  @if (!a()) {
+  @if (data.dashboardError() && !a()) {
+    <section class="card empty">
+      <span class="empty-ico"><app-icon name="alert" [size]="20" /></span>
+      <h3>Could not load overview</h3>
+      <p>{{ data.dashboardError() }}</p>
+      <button type="button" class="btn primary" (click)="data.loadOverview()">Try again</button>
+    </section>
+  } @else if (data.loadingOverview() && !a()) {
+    <section class="card empty">
+      <span class="empty-ico"><span class="spinner"></span></span>
+      <h3>Loading business overview</h3>
+      <p>Fetching your latest workspace metrics…</p>
+    </section>
+  } @else if (!a()) {
     @if (!data.running()) {
       <section class="card empty">
         <span class="empty-ico"><app-icon name="upload" [size]="20" /></span>
@@ -35,37 +48,34 @@
     <section class="kpis">
       <article class="kpi hero-kpi">
         <span class="ico"><app-icon name="dollar" [size]="20" /></span>
-        <div class="kl">Total revenue (EGP)</div>
-        <div class="kv">{{ fmtMoney(a()!.revenue) }}</div>
+        <div class="kl">Total revenue ({{ a()!.currency }})</div>
+        <div class="kv">{{ fmtMoney(a()!.revenue, a()!.currency) }}</div>
         <span class="kbadge">{{ kpis()!.revenue.text }}</span>
       </article>
       <article class="kpi">
         <div class="kl">Total customers</div>
         <div class="kv">{{ fmtInt(a()!.customers) }}</div>
         <span class="kbadge" [class]="'kbadge ' + kpis()!.customers.tone">{{ kpis()!.customers.text }}</span>
-        <div class="spark"><app-sparkline [values]="customersSeries()" color="#1b8fd6" /></div>
       </article>
       <article class="kpi">
         <div class="kl">Total orders</div>
         <div class="kv">{{ fmtInt(a()!.orders) }}</div>
         <span class="kbadge" [class]="'kbadge ' + kpis()!.orders.tone">{{ kpis()!.orders.text }}</span>
-        <div class="spark"><app-sparkline [values]="ordersSeries()" color="#44c4a1" /></div>
       </article>
       <article class="kpi">
-        <div class="kl">Avg. order value (EGP)</div>
-        <div class="kv">{{ fmtMoney(a()!.aov) }}</div>
+        <div class="kl">Avg. order value ({{ a()!.currency }})</div>
+        <div class="kv">{{ fmtMoney(a()!.aov, a()!.currency) }}</div>
         <span class="kbadge" [class]="'kbadge ' + kpis()!.aov.tone">{{ kpis()!.aov.text }}</span>
-        <div class="spark"><app-sparkline [values]="aovSeries()" color="#f2a63b" /></div>
       </article>
     </section>
 
     <section class="row2">
       <article class="card share">
         <div class="ch"><h3>Customer share</h3><a class="link sm" routerLink="/app/segments">View details <app-icon name="chevronDown" [size]="13" /></a></div>
-        <app-donut [slices]="slices()" center="4" caption="segments" [size]="132" [thickness]="15" />
+        <app-donut [slices]="slices()" [center]="'' + a()!.segments.length" caption="segments" [size]="132" [thickness]="15" />
         <ul class="legend">
           @for (s of a()!.segments; track s.name) {
-            <li><i class="dot" [class]="'dot ' + info[s.name].css"></i><b>{{ s.name }}</b><span>{{ fmtDec(s.customerShare, 0) }}%</span></li>
+            <li><i class="dot" [class]="'dot ' + info[s.name].css"></i><b>{{ s.name }}</b><span>{{ s.customerShareLabel }}%</span></li>
           }
         </ul>
       </article>
@@ -85,7 +95,7 @@
           </div>
           <div>
             <span class="rico"><app-icon name="dollar" [size]="17" /></span>
-            <small>Monetary</small><strong>{{ fmtMoney(a()!.rfm.monetaryMedian) }}</strong><em>median spend per customer</em>
+            <small>Monetary</small><strong>{{ fmtMoney(a()!.rfm.monetaryMedian, a()!.currency) }}</strong><em>median spend per customer</em>
             <div class="bar"><i [style.width.%]="a()!.rfm.monetaryFill * 100"></i></div>
           </div>
         </div>
@@ -112,7 +122,7 @@
         <h3>Share of revenue</h3>
         @for (s of a()!.segments; track s.name) {
           <div class="sor-row">
-            <div class="sor-h"><b>{{ s.name }}</b><span>{{ fmtDec(s.revenueShare, 0) }}%</span></div>
+            <div class="sor-h"><b>{{ s.name }}</b><span>{{ s.revenueShareLabel }}%</span></div>
             <div class="bar"><i [class]="info[s.name].css" [style.width.%]="s.revenueShare"></i></div>
           </div>
         }
@@ -120,9 +130,9 @@
 
       <article class="card recs">
         <h3>Recommended actions</h3>
-        @for (n of actions; track n) {
+        @for (r of actions(); track r.id) {
           <button type="button" class="rec-row" (click)="openRec()">
-            <span class="rt"><b>{{ info[n].actionShort }}</b><span [class]="'tag ' + info[n].css">{{ n }}</span></span>
+            <span class="rt"><b>{{ r.title }}</b><span [class]="'tag ' + info[r.segment].css">{{ r.segment }}</span></span>
             <app-icon name="arrowRight" [size]="16" />
           </button>
         }

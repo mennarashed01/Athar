@@ -18,19 +18,19 @@
     }
   </ol>
 
-  <input #picker type="file" class="sr-only" accept="*/*" (change)="onPick($event)" aria-label="Choose a file" />
+  <input #picker type="file" class="sr-only" accept=".csv,text/csv" (change)="onPick($event)" aria-label="Choose a CSV file" />
 
   @switch (data.stage()) {
     @case ('ready') {
       <section class="card panel">
         <h2>Upload your sales data</h2>
-        <p class="muted">Choose a file to validate. Everything is processed in your browser and nothing is sent to a server.</p>
+        <p class="muted">Choose a CSV file to validate and analyse in your workspace.</p>
         <div class="drop" [class.over]="dragging()" (dragover)="onDrag($event, true)" (dragleave)="onDrag($event, false)" (drop)="onDrop($event)">
           <span class="dico"><app-icon name="upload" [size]="20" /></span>
           <h3>Select a file to validate</h3>
-          <small>CSV, TSV, TXT, JSON, XML, Excel, ODS and more - up to 150 MB - one row per invoice line</small>
+          <small>UTF-8 CSV only - up to 50 MB - one row per invoice line</small>
           @if (data.parsing()) {
-            <div class="busy"><span class="spinner"></span> Reading file</div>
+            <div class="busy"><span class="spinner"></span> Validating file</div>
           } @else {
             <button type="button" class="btn secondary sm" (click)="choose()">Choose file</button>
           }
@@ -38,8 +38,8 @@
         </div>
         @if (data.parseError()) { <div class="alert" role="alert"><app-icon name="alert" [size]="16" />{{ data.parseError() }}</div> }
         <div class="cols">
-          <div><span>Required columns</span>@for (c of required; track c) { <em>{{ c }}</em> }</div>
-          <div><span>Optional columns</span>@for (c of optional; track c) { <em>{{ c }}</em> }</div>
+          <div><span>Required columns</span>@for (c of required(); track c) { <em>{{ c }}</em> }</div>
+          <div><span>Optional columns</span>@for (c of optional(); track c) { <em>{{ c }}</em> }</div>
         </div>
         <div class="foot">
           <button type="button" class="btn secondary sm" disabled>Run analysis</button>
@@ -76,9 +76,10 @@
         <div class="file"><span class="fi"><app-icon name="file" [size]="18" /></span><div><b>{{ data.file()?.name }}</b><small>{{ fmtBytes(data.file()?.size ?? 0) }} - {{ data.file()?.encoding }} {{ data.file()?.format }} - {{ fmtInt(data.validation()?.rowsRead ?? 0) }} rows</small></div></div>
         <div class="ok"><b>Validation passed</b> - Required columns, dates and numeric fields checked. {{ fmtInt(data.validation()?.rowsKept ?? 0) }} rows will be analysed.</div>
         @for (w of warnings(); track $index) { <div class="warnbox"><app-icon name="info" [size]="14" /> {{ w.title }}. {{ w.hint }}</div> }
+        @if (data.parseError()) { <div class="alert" role="alert"><app-icon name="alert" [size]="16" />{{ data.parseError() }}</div> }
         <div class="cols">
-          <div><span>Required columns</span>@for (c of required; track c) { <em>{{ c }}</em> }</div>
-          <div><span>Optional columns</span>@for (c of optional; track c) { <em>{{ c }}</em> }</div>
+          <div><span>Required columns</span>@for (c of required(); track c) { <em>{{ c }}</em> }</div>
+          <div><span>Optional columns</span>@for (c of optional(); track c) { <em>{{ c }}</em> }</div>
         </div>
         <div class="foot">
           <button type="button" class="btn primary sm" (click)="run()">Run analysis</button>
@@ -102,10 +103,11 @@
                 <td>
                   @if (s.status === 'complete') { <app-icon name="checkCircle" [size]="16" /> }
                   @else if (s.status === 'running') { <span class="spinner"></span> }
+                  @else if (s.status === 'failed') { <app-icon name="alert" [size]="16" /> }
                   @else { <i class="qd"></i> }
                   {{ s.label }}
                 </td>
-                <td><span [class]="'st ' + s.status">{{ s.status === 'complete' ? 'Complete' : s.status === 'running' ? 'Running' : 'Queued' }}</span></td>
+                <td><span [class]="'st ' + s.status">{{ s.status === 'complete' ? 'Complete' : s.status === 'running' ? 'Running' : s.status === 'failed' ? 'Failed' : 'Queued' }}</span></td>
                 <td class="r">{{ s.seconds !== null ? fmtDec(s.seconds, 1) + ' s' : '' }}</td>
               </tr>
             }
@@ -114,19 +116,25 @@
         <div class="foot">
           <button type="button" class="btn primary sm" (click)="background()">Run in background</button>
         </div>
-        <p class="note"><app-icon name="info" [size]="14" /> Processing happens in this browser. Leave this page and return through Business overview.</p>
+        <p class="note"><app-icon name="info" [size]="14" /> Analysis runs on the server. Leave this page and return through Business overview.</p>
       </section>
     }
 
     @case ('failure') {
       <section class="card panel">
-        <div class="fh"><span class="fico"><app-icon name="alert" [size]="20" /></span><div><h2>Analysis failed at the clustering step</h2><p class="muted">The file passed validation, but the model could not create four segments.</p></div></div>
+        <div class="fh"><span class="fico"><app-icon name="alert" [size]="20" /></span><div><h2>{{ data.failure()?.title ?? 'Analysis failed at the clustering step' }}</h2><p class="muted">{{ data.failure()?.summary ?? 'The file passed validation, but the model could not create four segments.' }}</p></div></div>
         <div class="code"><small>Error details</small><code>{{ data.failure()?.code }}</code><code>{{ data.failure()?.message }}</code></div>
         <h3 class="can">What you can do</h3>
         <ol class="todo">
-          <li><span>1</span>Export a longer sales period to include more customers.</li>
-          <li><span>2</span>Check that each sale has a valid CustomerID and positive Quantity and UnitPrice.</li>
-          <li><span>3</span>Upload the updated file with at least four unique eligible customers, then try again.</li>
+          @if (data.failure()?.hints?.length) {
+            @for (h of data.failure()!.hints; track $index; let i = $index) {
+              <li><span>{{ i + 1 }}</span>{{ h }}</li>
+            }
+          } @else {
+            <li><span>1</span>Export a longer sales period to include more customers.</li>
+            <li><span>2</span>Check that each sale has a valid CustomerID and positive Quantity and UnitPrice.</li>
+            <li><span>3</span>Upload the updated file with at least four unique eligible customers, then try again.</li>
+          }
         </ol>
         <div class="foot">
           <button type="button" class="btn primary sm" (click)="retry()">Retry analysis</button>
@@ -137,20 +145,20 @@
     }
 
     @case ('success') {
-      @if (data.analysis(); as a) {
+      @if (completionSummary(); as a) {
         <section class="card panel">
           <div class="fh"><span class="fico good"><app-icon name="checkCircle" [size]="20" /></span><div><h2>Analysis complete</h2><p class="muted">Last analysed: {{ ws.stamp(a.analysedAt) }}</p></div></div>
           <div class="stats">
             <div><small>Rows read</small><b>{{ fmtInt(a.rowsRead) }}</b></div>
             <div><small>Rows kept</small><b>{{ fmtInt(a.rowsKept) }}</b></div>
             <div><small>Customers</small><b>{{ fmtInt(a.customers) }}</b></div>
-            <div><small>Model k</small><b>{{ a.model.k }}</b></div>
+            <div><small>Model k</small><b>{{ a.modelK }}</b></div>
           </div>
           <div class="segs">
             <div class="sh"><b>Customer segments</b><small>Customers</small></div>
             @for (s of a.segments; track s.name) {
               <div class="sr"><span><i [class]="'dot ' + info[s.name].css"></i>{{ s.name }}</span>
-                <div class="bar"><i [class]="info[s.name].css" [style.width.%]="s.customerShare"></i></div><b>{{ fmtInt(s.customers) }}</b></div>
+                <div class="bar"><i [class]="info[s.name].css" [style.width.%]="s.share"></i></div><b>{{ fmtInt(s.customers) }}</b></div>
             }
           </div>
           <div class="foot">

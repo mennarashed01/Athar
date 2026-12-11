@@ -4,30 +4,31 @@ const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 export const monthShort = (m: number) => MONTHS[m];
 export const monthLong = (m: number) => MONTHS_LONG[m];
 
-export function fmtInt(n: number): string {
-  if (!isFinite(n)) return 'N/A';
+export function fmtInt(n: number | null | undefined): string {
+  if (n === null || n === undefined || !isFinite(n)) return '—';
   return Math.round(n).toLocaleString('en-US');
 }
 
-export function fmtDec(n: number, d = 1): string {
-  if (!isFinite(n)) return 'N/A';
+export function fmtDec(n: number | null | undefined, d = 1): string {
+  if (n === null || n === undefined || !isFinite(n)) return '—';
   return n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: d });
 }
 
-export function fmtMoney(n: number): string {
-  if (!isFinite(n)) return 'N/A';
-  return 'EGP ' + fmtInt(n);
+export function fmtMoney(n: number | null | undefined, currency = 'EGP'): string {
+  if (n === null || n === undefined || !isFinite(n)) return '—';
+  return `${currency} ${fmtInt(n)}`;
 }
 
-export function fmtPct(n: number, d = 0): string {
-  if (!isFinite(n)) return 'N/A';
+export function fmtPct(n: number | null | undefined, d = 0): string {
+  if (n === null || n === undefined || !isFinite(n)) return '—';
   return n.toFixed(d) + '%';
 }
 
-export function fmtSigned(n: number | null): string {
-  if (n === null || !isFinite(n)) return 'N/A';
-  const v = Math.round(n);
-  return (v > 0 ? '+' : '') + v + '%';
+export function fmtSigned(n: number | null | undefined): string {
+  if (n === null || n === undefined || !isFinite(n)) return '—';
+  const v = Math.round(n * 10) / 10;
+  const text = Number.isInteger(v) ? String(v) : v.toFixed(1);
+  return (v > 0 ? '+' : '') + text + '%';
 }
 
 export function pctChange(cur: number, prior: number | undefined | null): number | null {
@@ -42,8 +43,9 @@ export function fmtBytes(b: number): string {
 }
 
 export function parseIso(iso: string): { y: number; m: number; d: number } {
-  const [y, m, d] = iso.split('-').map(Number);
-  return { y, m: m - 1, d };
+  const dayPart = iso.slice(0, 10);
+  const [y, m, d] = dayPart.split('-').map(Number);
+  return { y: y || 1970, m: (m || 1) - 1, d: d || 1 };
 }
 
 export function dayToIso(day: number): string {
@@ -57,7 +59,8 @@ export function dayToIso(day: number): string {
 export type DateFmt = 'DD / MM / YYYY' | 'MM / DD / YYYY' | 'YYYY / MM / DD';
 
 /** Format an ISO day (yyyy-mm-dd) as "1 Dec 2025" style, honoring the user's date format. */
-export function fmtDay(iso: string, fmt: DateFmt = 'DD / MM / YYYY'): string {
+export function fmtDay(iso: string | null | undefined, fmt: DateFmt = 'DD / MM / YYYY'): string {
+  if (!iso) return '—';
   const { y, m, d } = parseIso(iso);
   if (fmt === 'MM / DD / YYYY') return `${MONTHS[m]} ${d}, ${y}`;
   if (fmt === 'YYYY / MM / DD') return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -69,8 +72,10 @@ export function fmtMonthYear(iso: string): string {
   return `${MONTHS[m]} ${y}`;
 }
 
-export function fmtTimestamp(iso: string, tz: string, fmt: DateFmt): string {
+export function fmtTimestamp(iso: string | null | undefined, tz: string, fmt: DateFmt): string {
+  if (!iso) return '—';
   const dt = new Date(iso);
+  if (isNaN(dt.getTime())) return '—';
   let parts: Intl.DateTimeFormatPart[];
   try {
     parts = new Intl.DateTimeFormat('en-US', {
@@ -93,19 +98,4 @@ export function fmtClock(iso: string, tz: string): string {
   } catch {
     return new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(iso));
   }
-}
-
-export function median(sorted: number[]): number {
-  const n = sorted.length;
-  if (!n) return 0;
-  const h = n >> 1;
-  return n % 2 ? sorted[h] : (sorted[h - 1] + sorted[h]) / 2;
-}
-
-export function quantile(sorted: number[], q: number): number {
-  if (!sorted.length) return 0;
-  const pos = (sorted.length - 1) * q;
-  const lo = Math.floor(pos);
-  const hi = Math.ceil(pos);
-  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
 }

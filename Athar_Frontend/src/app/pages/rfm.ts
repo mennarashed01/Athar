@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DataService } from '../core/data.service';
 import { fmtDec, fmtInt, fmtMoney } from '../core/format';
 import { Histogram } from '../core/models';
@@ -6,25 +6,41 @@ import { WorkspaceService } from '../core/workspace.service';
 
 type Metric = 'recency' | 'frequency' | 'monetary';
 
+function toHistogram(bins: { label: string; customers: number }[] | undefined): Histogram {
+  if (!bins?.length) return { bins: [], labels: [], labelStart: '', labelEnd: '' };
+  return {
+    bins: bins.map(b => b.customers),
+    labels: bins.map(b => b.label),
+    labelStart: bins[0].label,
+    labelEnd: bins[bins.length - 1].label,
+  };
+}
+
 @Component({
   selector: 'app-rfm',
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './rfm.html',
   styleUrl: './rfm.css',
 })
-export class RfmPage {
+export class RfmPage implements OnInit {
   data = inject(DataService);
   ws = inject(WorkspaceService);
   selected = signal<Metric>('recency');
-  a = this.data.analysis;
+  ca = this.data.customerAnalysis;
+
+  ngOnInit() {
+    void this.data.loadCustomerAnalysis();
+  }
 
   cards = computed(() => {
-    const a = this.a()!;
-    const r = a.rfm;
+    const res = this.ca();
+    if (!res?.has_data || !res.rfm || !res.distributions) return [];
+    const r = res.rfm;
+    const cur = res.currency ?? 'EGP';
     return [
-      { key: 'recency' as Metric, title: 'Recency', value: `${fmtInt(r.recencyMedian)} days`, caption: 'median days since last order', hist: r.recency },
-      { key: 'frequency' as Metric, title: 'Frequency', value: `${fmtDec(r.frequencyMedian)} orders`, caption: 'median orders per customer', hist: r.frequency },
-      { key: 'monetary' as Metric, title: 'Monetary', value: fmtMoney(r.monetaryMedian), caption: 'median spend per customer', hist: r.monetary },
+      { key: 'recency' as Metric, title: 'Recency', value: `${fmtInt(r.recency_days)} days`, caption: 'median days since last order', hist: toHistogram(res.distributions.recency) },
+      { key: 'frequency' as Metric, title: 'Frequency', value: `${fmtDec(r.frequency_orders)} orders`, caption: 'median orders per customer', hist: toHistogram(res.distributions.frequency) },
+      { key: 'monetary' as Metric, title: 'Monetary', value: fmtMoney(r.monetary, cur), caption: 'median spend per customer', hist: toHistogram(res.distributions.monetary) },
     ];
   });
 
@@ -40,15 +56,10 @@ export class RfmPage {
     return h.bins.map((v, i) => ({ height: Math.max(6, (v / max) * 100), dark: i <= medianBin }));
   }
 
-  chip = computed(() => `Median time since the last order: ${fmtInt(this.a()!.rfm.recencyMedian)} days. Use it to time win-back offers.`);
+  chip = computed(() => this.ca()?.recency_note ?? '');
 
   points = computed(() => {
-    const a = this.a()!;
-    const lost = a.segments.find(s => s.name === 'Lost')!;
-    return [
-      { bold: false, text: 'Retain Champions with early access. They order often and spend the most.' },
-      { bold: true, text: `Test a win-back offer for Lost customers. They last ordered ${fmtInt(lost.avgRecency)} days ago on average.` },
-      { bold: false, text: 'Use loyalty points and relevant bundles to encourage repeat orders from Loyal customers.' },
-    ];
+    const list = this.ca()?.what_this_means ?? [];
+    return list.map((text, i) => ({ bold: i === 1 || text.includes('Lost customers'), text }));
   });
 }

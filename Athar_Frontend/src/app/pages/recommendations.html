@@ -2,7 +2,7 @@
   <div class="page-head">
     <h1>Business recommendations</h1>
     <p class="sub">Review suggested actions for your customer segments</p>
-    @if (ws.prefs().showTips) { <div class="info-chip">Accept or dismiss suggestions in this view. No campaigns are sent.</div> }
+    @if (ws.prefs().showTips) { <div class="info-chip">{{ ws.recommendationsNote() || 'Accept or dismiss suggestions in this view. No campaigns are sent.' }}</div> }
   </div>
 
   <section class="banner">
@@ -11,29 +11,41 @@
     <p>Each recommendation is based on the segment's buying behavior.</p>
   </section>
 
-  <section class="cards">
-    @for (r of queue(); track r.name) {
-      <article class="rec">
-        <span [class]="'tag ' + info[r.name].css">{{ r.name }}</span>
-        <h3>{{ info[r.name].recTitle }}</h3>
-        <p>{{ info[r.name].recDesc }}</p>
-        <b class="cust">Customers: {{ fmtInt(r.customers) }}</b>
-        <div class="pills">
-          <span class="pill blue">{{ info[r.name].priority }} priority</span>
-          @switch (r.status) {
-            @case ('accepted') { <span class="pill green">Accepted</span> }
-            @case ('dismissed') { <span class="pill red">Dismissed</span> }
-            @default { <span class="pill blue">New</span> }
-          }
-        </div>
-        <div class="btns">
-          <button type="button" class="btn primary xs" (click)="accept(r.name)" [disabled]="r.status === 'accepted'">{{ r.status === 'accepted' ? 'Accepted' : 'Accept' }}</button>
-          <button type="button" class="btn secondary xs" (click)="dismiss(r.name)" [disabled]="r.status === 'dismissed'">{{ r.status === 'dismissed' ? 'Dismissed' : 'Dismiss' }}</button>
-          <button type="button" class="link" (click)="view(r.name)">View segment</button>
-        </div>
-      </article>
-    }
-  </section>
+  @if (error()) {
+    <section class="card" style="padding:18px;margin-bottom:16px" role="alert">
+      <p class="muted">{{ error() }}</p>
+    </section>
+  }
+
+  @if (loading() && !ws.recommendationsLoaded()) {
+    <section class="card" style="padding:28px;text-align:center">
+      <p class="muted">Loading recommendations…</p>
+    </section>
+  } @else {
+    <section class="cards">
+      @for (r of queue(); track r.id) {
+        <article class="rec">
+          <span [class]="'tag ' + info[r.segment].css">{{ r.segment }}</span>
+          <h3>{{ r.title }}</h3>
+          <p>{{ r.description }}</p>
+          <b class="cust">Customers: {{ fmtInt(r.customers) }}</b>
+          <div class="pills">
+            <span class="pill blue">{{ r.priority }} priority</span>
+            @switch (r.status) {
+              @case ('accepted') { <span class="pill green">Accepted</span> }
+              @case ('dismissed') { <span class="pill red">Dismissed</span> }
+              @default { <span class="pill blue">New</span> }
+            }
+          </div>
+          <div class="btns">
+            <button type="button" class="btn primary xs" (click)="accept(r.id)" [disabled]="r.status === 'accepted' || busyId() === r.id">{{ r.status === 'accepted' ? 'Accepted' : 'Accept' }}</button>
+            <button type="button" class="btn secondary xs" (click)="dismiss(r.id)" [disabled]="r.status === 'dismissed' || busyId() === r.id">{{ r.status === 'dismissed' ? 'Dismissed' : 'Dismiss' }}</button>
+            <button type="button" class="link" (click)="view(r.segment)">View segment</button>
+          </div>
+        </article>
+      }
+    </section>
+  }
 
   <section class="lower">
     <article class="card how">
@@ -59,7 +71,9 @@
           </div>
         }
       </div>
-      <p class="muted cap">Scores are measured on a sample of {{ fmtInt(a()!.model.sampleSize) }} customers.</p>
+      @if (sampleSize() > 0) {
+        <p class="muted cap">Scores are measured on a sample of {{ fmtInt(sampleSize()) }} customers.</p>
+      }
     </article>
   </section>
 </div>

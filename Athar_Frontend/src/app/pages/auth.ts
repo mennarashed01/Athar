@@ -52,12 +52,21 @@ export class AuthPage {
     if (this.mode() === 'signup' && !this.name.trim()) { this.nameError.set('Enter your full name.'); bad = true; }
     if (!AuthService.validEmail(this.email)) { this.emailError.set('Enter a valid email address, like name@example.com.'); bad = true; }
     if (!this.password) { this.passError.set(this.mode() === 'login' ? 'Enter your password.' : 'Create a password.'); bad = true; }
+    if (this.mode() === 'signup' && this.password && this.password.length < 8) {
+      this.passError.set('Use at least 8 characters.');
+      bad = true;
+    }
     if (bad) return;
     this.busy.set(true);
     try {
       if (this.mode() === 'login') {
         const r = await this.auth.login(this.email, this.password, this.remember, this.role());
-        if (!r.ok) { this.formError.set('We could not log you in. Check your email and password, then try again.'); return; }
+        if (!r.ok) {
+          if (r.field === 'email') this.emailError.set(r.error);
+          else if (r.field === 'password') this.passError.set(r.error);
+          else this.formError.set(r.error);
+          return;
+        }
       } else {
         const r = await this.auth.signup({ name: this.name, email: this.email, password: this.password, accountType: this.role() });
         if (!r.ok) {
@@ -68,7 +77,7 @@ export class AuthPage {
           return;
         }
       }
-      this.ws.reloadNow();
+      await this.ws.reloadNow();
       const page = DEFAULT_PAGES.find(p => p.label === this.ws.prefs().defaultPage) ?? DEFAULT_PAGES[0];
       await this.router.navigateByUrl(page.route);
     } finally {
@@ -83,14 +92,16 @@ export class AuthPage {
   private stepEmail(prefill: string) {
     this.modal.open({
       title: 'Reset your password',
-      blocks: [{ type: 'lines', lines: ['Use the email linked to your account.', 'No email is sent: accounts are stored in this browser.'] }],
+      blocks: [{ type: 'lines', lines: ['Enter the email linked to your account.'] }],
       fields: [{ key: 'email', label: 'Work email', type: 'email', icon: 'mail', value: prefill }],
       actions: [
         {
           label: 'Continue', kind: 'primary',
-          run: v => {
+          run: async v => {
             if (!AuthService.validEmail(v['email'])) return 'Enter a valid email address, like name@example.com.';
-            this.stepConfirm(v['email'].trim());
+            const res = await this.auth.forgotPassword(v['email']);
+            if (!res.ok) return res.error;
+            this.stepConfirm(v['email'].trim(), res.message, res.devResetToken);
             return false;
           },
         },
@@ -99,24 +110,28 @@ export class AuthPage {
     });
   }
 
-  private stepConfirm(email: string) {
+  private stepConfirm(email: string, message: string, devResetToken: string | null) {
+    const blocks: import('../core/modal.service').ModalBlock[] = [{ type: 'p', text: message }];
+    if (!devResetToken) {
+      blocks.push({ type: 'p', text: 'If you have a password reset token, continue to enter it with your new password.' });
+    }
     this.modal.open({
-      title: 'Check your account',
-      blocks: [{ type: 'p', text: `If an account exists for ${email}, you can now choose a new password.` }, { type: 'p', text: 'No email is sent because Athar runs in your browser.' }],
+      title: 'Check your email',
+      blocks,
       actions: [
-        { label: 'Reset password', kind: 'primary', run: () => { this.stepNew(email); return false; } },
-        { label: 'Back to log in', kind: 'ghost' },
-        { label: 'Try another email', kind: 'secondary', run: () => { this.stepEmail(''); return false; } },
+        { label: 'Reset password', kind: 'primary', run: () => { this.stepNew(devResetToken ?? ''); return false; } },
+        { label: 'Try another email', kind: 'secondary', run: () => { this.stepEmail(email); return false; } },
         { label: 'Close', kind: 'ghost' },
       ],
     });
   }
 
-  private stepNew(email: string) {
+  private stepNew(prefillToken: string) {
     this.modal.open({
       title: 'New password',
-      blocks: [{ type: 'lines', lines: ['Use a unique password with at least 8 characters. Both fields must match.'] }],
+      blocks: [{ type: 'lines', lines: ['Use a unique password with at least 12 characters. Both fields must match.'] }],
       fields: [
+        { key: 'token', label: 'Reset token', type: 'text', icon: 'lock', value: prefillToken },
         { key: 'a', label: 'New password', type: 'password', icon: 'lock', value: '' },
         { key: 'b', label: 'Confirm new password', type: 'password', icon: 'lock', value: '' },
       ],
@@ -124,9 +139,9 @@ export class AuthPage {
         {
           label: 'Update password', kind: 'primary',
           run: async v => {
-            const r = await this.auth.resetPassword(email, v['a'], v['b']);
+            const r = await this.auth.resetPassword(v['token'], v['a'], v['b']);
             if (!r.ok) return r.error;
-            this.modal.info('Password updated', [{ type: 'p', text: 'If the account exists, its password was changed. Log in with the new password.' }], { label: 'Back to log in' });
+            this.modal.info('Password updated', [{ type: 'p', text: 'Password updated. You can log in now.' }], { label: 'Back to log in' });
             return false;
           },
         },

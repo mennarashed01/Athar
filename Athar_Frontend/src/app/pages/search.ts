@@ -1,12 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { SEGMENT_INFO } from '../core/content';
+import { SegmentSearchResponse } from '../core/api.types';
 import { DataService } from '../core/data.service';
 import { DialogsService } from '../core/dialogs.service';
-import { fmtDec, fmtInt } from '../core/format';
-import { SegmentName } from '../core/models';
 
 @Component({
   selector: 'app-search',
@@ -20,21 +18,31 @@ export class SearchPage {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private dialogs = inject(DialogsService);
-  fmtDec = fmtDec; fmtInt = fmtInt;
 
   q = toSignal(this.route.queryParamMap.pipe(map(p => (p.get('q') ?? '').trim())), { initialValue: '' });
+  loading = signal(false);
+  error = signal<string | null>(null);
+  response = signal<SegmentSearchResponse | null>(null);
 
-  results = computed(() => {
-    const a = this.data.analysis();
-    if (!a) return [];
-    const q = this.q().toLowerCase();
-    return a.segments.filter(s => {
-      if (!q) return true;
-      const i = SEGMENT_INFO[s.name];
-      return [s.name, i.blurb, i.action, i.recTitle, i.actionShort].some(t => t.toLowerCase().includes(q));
+  constructor() {
+    effect(() => {
+      const query = this.q();
+      untracked(() => void this.runSearch(query));
     });
-  });
+  }
 
-  open(n: SegmentName) { this.dialogs.segmentDetail(n); }
+  private async runSearch(query: string) {
+    this.loading.set(true);
+    this.error.set(null);
+    const res = await this.data.searchSegments(query);
+    if (res.ok) {
+      this.response.set(res.data);
+    } else {
+      this.error.set(res.error);
+    }
+    this.loading.set(false);
+  }
+
+  open(slug: string) { void this.dialogs.segmentDetail(slug); }
   clear() { void this.router.navigate(['/app/search']); }
 }

@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
+import { SEGMENT_INFO } from '../core/content';
 import { DataService } from '../core/data.service';
 import { DialogsService } from '../core/dialogs.service';
 import { fmtBytes, fmtDec, fmtInt } from '../core/format';
 import { ModalService } from '../core/modal.service';
 import { OPTIONAL_COLUMNS, REQUIRED_COLUMNS } from '../core/models';
-import { SEGMENT_INFO } from '../core/content';
-import { downloadText, sampleCsv } from '../core/util';
+import { csvEscape, downloadText, sampleCsv } from '../core/util';
 import { WorkspaceService } from '../core/workspace.service';
 import { IconComponent } from '../ui/icon';
 
@@ -26,12 +26,18 @@ export class UploadPage implements OnInit {
 
   input = viewChild.required<ElementRef<HTMLInputElement>>('picker');
   dragging = signal(false);
-  required = REQUIRED_COLUMNS;
-  optional = OPTIONAL_COLUMNS;
+  required = computed(() => this.data.templateInfo()?.required_columns ?? REQUIRED_COLUMNS);
+  optional = computed(() => this.data.templateInfo()?.optional_columns ?? OPTIONAL_COLUMNS);
   info = SEGMENT_INFO;
   fmtBytes = fmtBytes; fmtInt = fmtInt; fmtDec = fmtDec;
 
-  ngOnInit() { this.data.leaveFinished(); }
+  ngOnInit() {
+    this.data.leaveFinished();
+    void this.data.loadTemplate();
+    if (this.ws.analysisBanner() && this.data.stage() !== 'processing') {
+      void this.data.syncRunningStatus();
+    }
+  }
 
   stepper = computed(() => {
     const s = this.data.stage();
@@ -50,6 +56,39 @@ export class UploadPage implements OnInit {
 
   blocking = computed(() => this.data.validation()?.issues.filter(i => i.blocking) ?? []);
   warnings = computed(() => this.data.validation()?.issues.filter(i => !i.blocking) ?? []);
+
+  completionSummary = computed(() => {
+    const res = this.data.completionResult();
+    if (res) {
+      const total = res.customers || 1;
+      return {
+        analysedAt: res.last_analysed,
+        rowsRead: res.rows_read,
+        rowsKept: res.rows_kept,
+        customers: res.customers,
+        modelK: res.model_k,
+        segments: res.segments.map(s => ({
+          name: s.segment,
+          customers: s.customers,
+          share: (s.customers / total) * 100,
+        })),
+      };
+    }
+    const a = this.data.analysis();
+    if (!a) return null;
+    return {
+      analysedAt: a.analysedAt,
+      rowsRead: a.rowsRead,
+      rowsKept: a.rowsKept,
+      customers: a.customers,
+      modelK: a.model.k,
+      segments: a.segments.map(s => ({
+        name: s.name,
+        customers: s.customers,
+        share: s.customerShare,
+      })),
+    };
+  });
 
   subtitle = computed(() => {
     const s = this.data.stage();
@@ -78,16 +117,27 @@ export class UploadPage implements OnInit {
     this.dragging.set(on);
   }
 
-  template() {
+  async template() {
+    const tpl = await this.data.loadTemplate();
+    const req = tpl?.required_columns ?? REQUIRED_COLUMNS;
+    const opt = tpl?.optional_columns ?? OPTIONAL_COLUMNS;
+    const rules = tpl?.rules ?? 'UTF-8 CSV, one row per invoice line, up to 50 MB.';
+    const headers = [...req, ...opt];
+    const ex = tpl?.example_row ?? {
+      InvoiceNo: '536365', InvoiceDate: '2010-12-01 08:26', Quantity: 6, UnitPrice: 2.55,
+      CustomerID: '17850', StockCode: '85123A', Description: 'WHITE HANGING HEART T-LIGHT HOLDER', Country: 'United Kingdom',
+    };
+    const csvContent = `${headers.join(',')}\n${headers.map(h => csvEscape(ex[h] ?? '')).join(',')}\n`;
+
     this.modal.open({
       title: 'File template preview',
       blocks: [
-        { type: 'p', text: `Required columns: ${REQUIRED_COLUMNS.slice(0, 4).join(', ')} and ${REQUIRED_COLUMNS[4]}.` },
-        { type: 'p', text: `Optional columns: ${OPTIONAL_COLUMNS.slice(0, 2).join(', ')} and ${OPTIONAL_COLUMNS[2]}.` },
-        { type: 'p', text: 'Use one row per invoice line. Athar reads CSV, TSV, TXT, JSON, JSON Lines, XML, HTML tables, Excel (XLSX, XLS, XLSB), ODS and compressed ZIP or GZ files, up to 150 MB. Column names are matched flexibly, for example invoice_no or Customer ID.' },
+        { type: 'p', text: `Required columns: ${req.slice(0, 4).join(', ')} and ${req[4]}.` },
+        { type: 'p', text: `Optional columns: ${opt.slice(0, 2).join(', ')} and ${opt[2]}.` },
+        { type: 'p', text: rules },
       ],
       actions: [
-        { label: 'Download template', kind: 'primary', keepOpen: true, run: () => { downloadText('athar_template.csv', 'InvoiceNo,InvoiceDate,StockCode,Description,Quantity,UnitPrice,CustomerID,Country\n536365,2025-01-15 08:26,85123A,Sample product,6,2.55,17850,Egypt\n'); return false; } },
+        { label: 'Download template', kind: 'primary', keepOpen: true, run: () => { downloadText('athar_template.csv', csvContent); return false; } },
         { label: 'Download sample data', kind: 'secondary', keepOpen: true, run: () => { downloadText('athar_sample_sales.csv', sampleCsv()); return false; } },
         { label: 'Close', kind: 'ghost' },
       ],
@@ -100,10 +150,6 @@ export class UploadPage implements OnInit {
   openOverview() { void this.router.navigateByUrl('/app/overview'); }
   profiles() { void this.router.navigateByUrl('/app/segments'); }
   clear() { this.data.clearFile(); }
-
-  async rerunFailed() {
-    if (!(await this.data.rerun())) this.data.clearFile();
-  }
 
   openInfo() { this.dialogs.helpFeedback(); }
 }

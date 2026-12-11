@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -19,7 +19,7 @@ interface NavItem { label: string; route: string; icon: string; needsData: boole
   templateUrl: './shell.html',
   styleUrl: './shell.css',
 })
-export class ShellComponent {
+export class ShellComponent implements OnInit {
   auth = inject(AuthService);
   data = inject(DataService);
   ws = inject(WorkspaceService);
@@ -43,14 +43,27 @@ export class ShellComponent {
   query = '';
 
   period = computed(() => {
+    const label = this.ws.periodLabel();
+    if (label) return label;
     const a = this.data.analysis();
-    return a ? `${fmtMonthYear(a.periodStart)}-${fmtMonthYear(a.periodEnd)}` : 'No reporting period yet';
+    return a ? `${fmtMonthYear(a.periodStart)}–${fmtMonthYear(a.periodEnd)}` : 'No reporting period yet';
   });
 
   placeholder = computed(() => {
     if (!this.data.hasAnalysis()) return 'Segment search unavailable until analysis';
     return this.url().startsWith('/app/search') ? 'Browsing segments' : 'Browse segments';
   });
+
+  ngOnInit() {
+    void this.initShell();
+  }
+
+  private async initShell() {
+    await this.ws.ensureLoaded();
+    if (this.ws.analysisBanner() && this.data.stage() !== 'processing') {
+      await this.data.syncRunningStatus();
+    }
+  }
 
   isActive(n: NavItem) {
     const u = this.url().split('?')[0];
@@ -64,7 +77,11 @@ export class ShellComponent {
     void this.router.navigate(['/app/search'], { queryParams: q ? { q } : {} });
   }
 
-  openPeriod() {
-    if (this.data.hasAnalysis()) this.dialogs.reportingPeriod();
+  async openPeriod() {
+    if (!this.data.hasAnalysis()) return;
+    if (!this.data.overview()) {
+      await this.data.loadOverview();
+    }
+    this.dialogs.reportingPeriod();
   }
 }

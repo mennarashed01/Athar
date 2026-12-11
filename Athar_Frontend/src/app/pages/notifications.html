@@ -1,7 +1,7 @@
 <div class="page">
   <div class="top">
     <div class="page-head"><h1>Notifications</h1><p class="sub">{{ ws.unread() }} unread - Updates from your workspace</p></div>
-    <button type="button" class="link" (click)="ws.markAllRead()" [disabled]="!ws.unread()"><app-icon name="check" [size]="14" />Mark all as read</button>
+    <button type="button" class="link" (click)="markAllRead()" [disabled]="!ws.unread()"><app-icon name="check" [size]="14" />Mark all as read</button>
   </div>
 
   <section class="card box">
@@ -13,20 +13,26 @@
       <span class="muted">Latest first</span>
     </div>
 
-    @for (g of groups(); track g.name) {
-      <h4>{{ g.name }}</h4>
-      @for (n of g.items; track n.id) {
-        <article class="item" [class.unread]="!n.read">
-          <div class="body">
-            <b>{{ n.title }}@if (!n.read) { <i class="dot"></i> }</b>
-            <p>{{ n.body }}</p>
-            <button type="button" class="link" (click)="open(n)">{{ n.linkLabel }} <app-icon name="arrowRight" [size]="12" /></button>
-          </div>
-          <time>{{ when(n) }}</time>
-        </article>
+    @if (error()) {
+      <p class="none" role="alert">{{ error() }}</p>
+    } @else if (loading() && !ws.notificationsLoaded()) {
+      <p class="none muted">Loading notifications…</p>
+    } @else {
+      @for (g of groups(); track g.name) {
+        <h4>{{ g.name }}</h4>
+        @for (n of g.items; track n.id) {
+          <article class="item" [class.unread]="!n.read">
+            <div class="body">
+              <b>{{ n.title }}@if (!n.read) { <i class="dot"></i> }</b>
+              <p>{{ n.body }}</p>
+              <button type="button" class="link" (click)="open(n)">{{ n.linkLabel }} <app-icon name="arrowRight" [size]="12" /></button>
+            </div>
+            <time>{{ when(n) }}</time>
+          </article>
+        }
+      } @empty {
+        <p class="none muted">{{ filter() === 'unread' ? 'You are all caught up.' : 'No notifications yet.' }}</p>
       }
-    } @empty {
-      <p class="none muted">{{ filter() === 'unread' ? 'You are all caught up.' : 'No notifications yet.' }}</p>
     }
 
     <div class="foot"><span class="muted"><app-icon name="bell" [size]="14" /> Choose which updates you receive.</span><button type="button" class="link" (click)="settings()">Notification settings <app-icon name="arrowRight" [size]="12" /></button></div>

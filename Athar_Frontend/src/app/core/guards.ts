@@ -4,19 +4,36 @@ import { AuthService } from './auth.service';
 import { DataService } from './data.service';
 import { DEFAULT_PAGES, WorkspaceService } from './workspace.service';
 
-export const authGuard: CanActivateFn = () => {
+export const authGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
-  return auth.loggedIn() ? true : inject(Router).createUrlTree(['/login']);
-};
-
-export const guestGuard: CanActivateFn = () => {
-  const auth = inject(AuthService);
-  if (!auth.loggedIn()) return true;
   const ws = inject(WorkspaceService);
-  const page = DEFAULT_PAGES.find(p => p.label === ws.prefs().defaultPage) ?? DEFAULT_PAGES[0];
-  return inject(Router).parseUrl(page.route);
+  const router = inject(Router);
+  if (!(await auth.ensureInitialized())) {
+    return router.createUrlTree(['/login']);
+  }
+  await ws.ensureLoaded();
+  return true;
 };
 
-export const analysisGuard: CanActivateFn = () => {
-  return inject(DataService).hasAnalysis() ? true : inject(Router).createUrlTree(['/app/overview']);
+export const guestGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const ws = inject(WorkspaceService);
+  const router = inject(Router);
+  if (!(await auth.ensureInitialized())) return true;
+  await ws.ensureLoaded();
+  const page = DEFAULT_PAGES.find(p => p.label === ws.prefs().defaultPage) ?? DEFAULT_PAGES[0];
+  return router.parseUrl(page.route);
+};
+
+export const analysisGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const ws = inject(WorkspaceService);
+  const data = inject(DataService);
+  const router = inject(Router);
+  if (!(await auth.ensureInitialized())) return router.createUrlTree(['/login']);
+  await ws.ensureLoaded();
+  if (!ws.hasData() && !data.hasAnalysis()) {
+    await data.loadDashboardData();
+  }
+  return ws.hasData() || data.hasAnalysis() ? true : router.createUrlTree(['/app/overview']);
 };

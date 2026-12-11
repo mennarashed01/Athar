@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { DataService } from '../core/data.service';
@@ -13,7 +13,7 @@ import { IconComponent } from '../ui/icon';
   templateUrl: './landing.html',
   styleUrl: './landing.css',
 })
-export class LandingPage {
+export class LandingPage implements OnInit {
   auth = inject(AuthService);
   private data = inject(DataService);
 
@@ -41,7 +41,7 @@ export class LandingPage {
   colorOf = (i: number) => this.colors[i];
   revenueText = computed(() => {
     const a = this.data.analysis();
-    return this.live() && a ? fmtMoney(a.revenue) : 'EGP 24,000,000';
+    return this.live() && a ? fmtMoney(a.revenue, a.currency) : 'EGP 24,000,000';
   });
   trend = computed(() => {
     const a = this.data.analysis();
@@ -51,11 +51,20 @@ export class LandingPage {
   insight = computed(() => {
     const a = this.data.analysis();
     if (this.live() && a) {
-      const c = a.segments[0];
-      return `${c.name} are ${Math.round(c.customerShare)}% of customers and ${Math.round(c.revenueShare)}% of revenue.`;
+      return a.keyInsights[0] ?? `${a.segments[0].name} are ${a.segments[0].customerShareLabel}% of customers and ${a.segments[0].revenueShareLabel}% of revenue.`;
     }
     return "Compare each segment's customer share with its share of revenue.";
   });
+
+  ngOnInit() {
+    if (this.auth.hasToken()) {
+      void this.auth.ensureInitialized().then(ok => {
+        if (ok && !this.data.overview()) {
+          void this.data.loadOverview();
+        }
+      });
+    }
+  }
 
   go(id: string) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });

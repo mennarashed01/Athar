@@ -5,46 +5,58 @@
     @if (ws.prefs().showTips) { <div class="info-chip">Compare customer counts, revenue share and average RFM metrics across all four segments.</div> }
   </div>
 
-  <section class="cards">
-    @for (s of a()!.segments; track s.name) {
-      <button type="button" class="seg" [class]="'seg ' + info[s.name].css" (click)="open(s.name)" [attr.aria-label]="'Open ' + s.name + ' details'">
-        <span [class]="'tag ' + info[s.name].css">{{ s.name }}</span>
-        <dl>
-          <div><dt>Customers</dt><dd>{{ fmtInt(s.customers) }}</dd></div>
-          <div><dt>Share of total customers</dt><dd>{{ fmtDec(s.customerShare, 0) }}%</dd></div>
-          <div><dt>Average recency</dt><dd>{{ fmtInt(s.avgRecency) }} days</dd></div>
-          <div><dt>Average frequency</dt><dd>{{ fmtDec(s.avgFrequency) }} orders</dd></div>
-          <div><dt>Average monetary value</dt><dd>{{ fmtMoney(s.avgMonetary) }}</dd></div>
-          <div><dt>Revenue share</dt><dd>{{ fmtDec(s.revenueShare, 0) }}%</dd></div>
-        </dl>
-        <div class="tip"><app-icon name="pin" [size]="14" /><span>{{ info[s.name].action }}</span></div>
-      </button>
-    }
-  </section>
+  @if (data.dashboardError() && !segRes()?.has_data) {
+    <section class="card" style="padding:28px;text-align:center">
+      <h3>Could not load segments</h3>
+      <p class="muted" style="margin:8px 0 16px">{{ data.dashboardError() }}</p>
+      <button type="button" class="btn primary sm" (click)="data.loadSegments()">Try again</button>
+    </section>
+  } @else if (data.loadingSegments() && !segRes()?.has_data) {
+    <section class="card" style="padding:28px;text-align:center">
+      <p class="muted">Loading customer segments…</p>
+    </section>
+  } @else if (segRes()?.has_data) {
+    <section class="cards">
+      @for (s of segments(); track s.segment) {
+        <button type="button" class="seg" [class]="'seg ' + info[s.segment].css" (click)="open(s.slug)" [attr.aria-label]="'Open ' + s.segment + ' details'">
+          <span [class]="'tag ' + info[s.segment].css">{{ s.segment }}</span>
+          <dl>
+            <div><dt>Customers</dt><dd>{{ fmtInt(s.customers) }}</dd></div>
+            <div><dt>Share of total customers</dt><dd>{{ s.customer_share_label }}%</dd></div>
+            <div><dt>Average recency</dt><dd>{{ fmtInt(s.avg_recency) }} days</dd></div>
+            <div><dt>Average frequency</dt><dd>{{ fmtDec(s.avg_frequency) }} orders</dd></div>
+            <div><dt>Average monetary value</dt><dd>{{ fmtMoney(s.avg_monetary) }}</dd></div>
+            <div><dt>Revenue share</dt><dd>{{ s.revenue_share_label }}%</dd></div>
+          </dl>
+          <div class="tip"><app-icon name="pin" [size]="14" /><span>{{ s.short_action }}</span></div>
+        </button>
+      }
+    </section>
 
-  <section class="lower">
-    <article class="card perf">
-      <h3>Segment performance</h3>
-      <div class="scroll">
-        <table>
-          <thead><tr><th>Segment</th><th>Customers</th><th>Revenue share</th><th>Avg. frequency</th></tr></thead>
-          <tbody>
-            @for (s of a()!.segments; track s.name) {
-              <tr>
-                <td><i [class]="'dot ' + info[s.name].css"></i><b>{{ s.name }}</b></td>
-                <td>{{ fmtInt(s.customers) }}</td>
-                <td>{{ fmtDec(s.revenueShare, 0) }}%</td>
-                <td>{{ fmtDec(s.avgFrequency) }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </article>
-    <article class="card share">
-      <div class="sh"><h3>Segment share</h3><b>{{ fmtInt(a()!.customers) }}</b></div>
-      <app-donut [slices]="slices()" [center]="''" [size]="170" [thickness]="17" />
-      <div class="note"><app-icon name="pin" [size]="14" /><span>Customer counts and shares reflect the current dataset.</span></div>
-    </article>
-  </section>
+    <section class="lower">
+      <article class="card perf">
+        <h3>Segment performance</h3>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Segment</th><th>Customers</th><th>Revenue share</th><th>Avg. frequency</th></tr></thead>
+            <tbody>
+              @for (s of segments(); track s.segment) {
+                <tr>
+                  <td><i [class]="'dot ' + info[s.segment].css"></i><b>{{ s.segment }}</b></td>
+                  <td>{{ fmtInt(s.customers) }}</td>
+                  <td>{{ s.revenue_share_label }}%</td>
+                  <td>{{ fmtDec(s.avg_frequency) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </article>
+      <article class="card share">
+        <div class="sh"><h3>Segment share</h3><b>{{ fmtInt(segRes()!.total_customers) }}</b></div>
+        <app-donut [slices]="slices()" [center]="''" [size]="170" [thickness]="17" />
+        <div class="note"><app-icon name="pin" [size]="14" /><span>{{ segRes()!.note ?? 'Customer counts and shares reflect the current dataset.' }}</span></div>
+      </article>
+    </section>
+  }
 </div>

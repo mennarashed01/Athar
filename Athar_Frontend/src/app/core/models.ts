@@ -3,57 +3,79 @@ export const SEGMENT_ORDER: SegmentName[] = ['Champions', 'Loyal', 'At Risk', 'L
 
 export interface SegmentStat {
   name: SegmentName;
+  slug: string;
   customers: number;
   customerShare: number;
+  customerShareLabel: number;
   revenue: number;
   revenueShare: number;
+  revenueShareLabel: number;
   avgRecency: number;
   avgFrequency: number;
   avgMonetary: number;
+  shortAction?: string;
+  description?: string;
+  actionTitle?: string;
+  actionPriority?: 'High' | 'Medium';
+  ctaLabel?: string;
+  recommendationId?: number | null;
+  recommendationStatus?: RecStatus | null;
 }
 
 export interface MonthPoint {
   key: string;
   label: string;
-  longLabel: string;
   revenue: number;
-  customers: number;
-  orders: number;
-  aov: number;
 }
 
-export interface KpiSet {
-  revenue: number;
-  customers: number;
-  orders: number;
-  aov: number;
+export interface KpiMetric {
+  value: number;
+  changePct: number | null;
 }
 
 export interface Histogram {
   bins: number[];
+  labels: string[];
   labelStart: string;
   labelEnd: string;
 }
 
 export interface Analysis {
   fileName: string;
-  fileSize: number;
-  format: string;
   rowsRead: number;
   rowsKept: number;
   customers: number;
   orders: number;
   revenue: number;
   aov: number;
+  kpis: {
+    revenue: KpiMetric;
+    customers: KpiMetric;
+    orders: KpiMetric;
+    aov: KpiMetric;
+  };
   periodStart: string;
   periodEnd: string;
+  periodLabel: string | null;
+  periodShortLabel: string | null;
   priorStart: string | null;
   priorEnd: string | null;
-  prior: KpiSet | null;
+  priorLabel: string | null;
   analysedAt: string;
   refDate: string;
+  currency: string;
+  headline: string;
+  keyInsights: string[];
   months: MonthPoint[];
   segments: SegmentStat[];
+  recommendedActions: {
+    id: number;
+    segment: SegmentName;
+    title: string;
+    priority: 'High' | 'Medium';
+    customers: number;
+    status: RecStatus;
+  }[];
   rfm: {
     recencyMedian: number;
     frequencyMedian: number;
@@ -61,29 +83,29 @@ export interface Analysis {
     recencyFill: number;
     frequencyFill: number;
     monetaryFill: number;
+    recencyNote: string;
+    whatThisMeans: string[];
     recency: Histogram;
     frequency: Histogram;
     monetary: Histogram;
-    recencyMean: number;
-    frequencyMean: number;
-    monetaryMean: number;
   };
-  model: { k: number; kmeansSilhouette: number; aggloSilhouette: number; sampleSize: number };
-  timings: { read: number; clean: number; score: number; cluster: number; name: number };
+  model: {
+    k: number;
+    comparison: { model: string; silhouette: number | null; selected: boolean }[];
+    sampleSize: number;
+  };
 }
 
 export type AccountType = 'Data analyst' | 'Business owner' | 'Marketing';
 
 export interface Account {
-  id: string;
+  id: number;
   name: string;
   email: string;
   accountType: AccountType;
   role: string;
   workspace: string;
   about: string;
-  salt: string;
-  passHash: string;
   createdAt: string;
 }
 
@@ -108,10 +130,13 @@ export interface Prefs {
 }
 
 export interface AppNotification {
-  id: string;
+  id: number;
+  kind: string;
   title: string;
   body: string;
   time: string;
+  timeLabel: string;
+  group: 'today' | 'earlier';
   read: boolean;
   linkLabel: string;
   route: string;
@@ -122,12 +147,15 @@ export type RecStatus = 'new' | 'accepted' | 'dismissed';
 export type Stage = 'ready' | 'selected' | 'invalid' | 'processing' | 'success' | 'failure';
 
 export interface ValidationIssue {
+  code?: string;
   title: string;
   hint: string;
   blocking: boolean;
+  affectedRows?: number | null;
 }
 
 export interface ValidationReport {
+  uploadId?: string;
   ok: boolean;
   issues: ValidationIssue[];
   rowsRead: number;
